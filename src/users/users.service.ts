@@ -1,87 +1,120 @@
 import {
-  Injectable,
+  BadRequestException,
   ConflictException,
+  Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { User, UserRole } from './schemas/user.schema';
-import { CreateUserDto } from './dto/create-user.dto';
 import * as bcrypt from 'bcrypt';
+import { CreateUserDto } from './dto/create-user.dto';
+import { User, UserRole } from './schemas/user.schema';
 
 @Injectable()
 export class UsersService {
-  constructor(@InjectModel(User.name) private userModel: Model<User>) {}
+  private readonly bcryptRounds = 12;
 
-  /**
-   * Create a new user (trainee or trainer)
-   * Hashes password before saving
-   */
+  constructor(@InjectModel(User.name) private readonly userModel: Model<User>) {}
+
   async create(createUserDto: CreateUserDto): Promise<User> {
-    const existing = await this.userModel.findOne({
-      email: createUserDto.email,
-    });
+    const email = createUserDto.email.trim().toLowerCase();
+
+    const existing = await this.userModel.findOne({ email }).select('_id').lean();
     if (existing) {
       throw new ConflictException('Email already registered');
     }
 
-    const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
+    const hashedPassword = await bcrypt.hash(createUserDto.password, this.bcryptRounds);
 
-    const user = new this.userModel({
-      ...createUserDto,
-      password: hashedPassword,
-      isActive: createUserDto.role === UserRole.TRAINER, // Trainers active by default
-    });
+    try {
+      const user = new this.userModel({
+        ...createUserDto,
+        email,
+        role: UserRole.TRAINEE,
+        password: hashedPassword,
+        isActive: false,
+      });
 
-    return user.save();
+      return await user.save();
+    } catch (error: unknown) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 11000
+      ) {
+        throw new ConflictException('Email already registered');
+      }
+      throw error;
+    }
   }
 
-  /**
-   * Find a user by email
-   */
   async findByEmail(email: string): Promise<User | null> {
-    return this.userModel.findOne({ email }).exec();
+    return this.userModel
+      .findOne({ email: email.trim().toLowerCase() })
+      .select('+password')
+      .exec();
   }
 
-  /**
-   * Find a user by ID
-   */
   async findById(id: string): Promise<User | null> {
     return this.userModel.findById(id).exec();
   }
 
-  /**
-   * ✅ Get all trainees
-   */
-  async getTrainees(): Promise<User[]> {
-    return this.userModel.find({ role: UserRole.TRAINEE }).exec();
+  async getTrainees(page = 1, limit = 50): Promise<{ data: User[]; meta: object }> {
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
+
+    const filter = { role: UserRole.TRAINEE };
+    const [data, total] = await Promise.all([
+      this.userModel
+        .find(filter)
+        .select('-password')
+        .sort({ createdAt: -1 })
+        .skip((safePage - 1) * safeLimit)
+        .limit(safeLimit)
+        .lean()
+        .exec(),
+      this.userModel.countDocuments(filter),
+    ]);
+
+    return {
+      data: data as unknown as User[],
+      meta: {
+        page: safePage,
+        limit: safeLimit,
+        total,
+        totalPages: Math.ceil(total / safeLimit),
+      },
+    };
   }
 
-  /**
-   * ✅ Activate a trainee
-   */
   async activateTrainee(traineeId: string): Promise<User> {
-    const trainee = await this.userModel.findById(traineeId);
-    if (!trainee) throw new NotFoundException('Trainee not found');
+    const trainee = await this.userModel.findOne({
+      _id: traineeId,
+      role: UserRole.TRAINEE,
+    });
 
+    if (!trainee) throw new NotFoundException('Trainee not found');
     trainee.isActive = true;
     return trainee.save();
   }
 
-  /**
-   * ✅ Update trainee profile (skills, projects, institution, phone)
-   */
-  async updateProfile(userId: string, body: any): Promise<User> {
+  async updateProfile(userId: string, body: Record<string, unknown>): Promise<User | null> {
     const user = await this.userModel.findById(userId);
     if (!user) throw new NotFoundException('User not found');
 
-    // Only allow updating specific fields
-    if (body.admNo !== undefined) user.admNo = body.admNo;
-    if (body.skills !== undefined) user.skills = body.skills;
-    if (body.projects !== undefined) user.projects = body.projects;
-    if (body.institution !== undefined) user.institution = body.institution;
-    if (body.phone !== undefined) user.phone = body.phone;
+    const allowedFields = ['admNo', 'skills', 'projects', 'institution', 'phone'] as const;
+    const update: Record<string, unknown> = {};
 
+    for (const field of allowedFields) {
+      if (body[field] !== undefined) update[field] = body[field];
+    }
+
+    if (!Object.keys(update).length) {
+      throw new BadRequestException('No permitted profile fields supplied');
+    }
+
+    Object.assign(user, update);
     return user.save();
   }
 }

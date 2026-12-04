@@ -3,25 +3,25 @@ import { Document, Types } from 'mongoose';
 
 @Schema({ timestamps: true })
 export class Journal {
-  @Prop({ type: Types.ObjectId, ref: 'Trainee', required: true })
+  @Prop({ type: Types.ObjectId, ref: 'User', required: true, index: true })
   trainee: Types.ObjectId;
 
-  @Prop({ required: true })
+  @Prop({ required: true, trim: true })
   title: string;
 
-  @Prop({ required: true })
+  @Prop({ required: true, trim: true })
   description: string;
 
-  @Prop()
+  @Prop({ trim: true })
   githubLink?: string;
 
-  // ✅ Updated comments to include trainer reference + comment + timestamp
   @Prop({
     type: [
       {
-        trainer: { type: Types.ObjectId, ref: 'Trainer' },
-        comment: String,
-        createdAt: Date,
+        trainer: { type: Types.ObjectId, ref: 'User', required: true },
+        comment: { type: String, required: true, trim: true },
+        createdAt: { type: Date, required: true },
+        _id: false,
       },
     ],
     default: [],
@@ -32,12 +32,10 @@ export class Journal {
     createdAt: Date;
   }[];
 
-  @Prop({ required: true })
+  @Prop({ required: true, type: Date, index: true })
   date: Date;
 }
 
-// ✅ Document type
 export type JournalDocument = Journal & Document;
-
-// ✅ Schema
 export const JournalSchema = SchemaFactory.createForClass(Journal);
+JournalSchema.index({ trainee: 1, date: -1 });

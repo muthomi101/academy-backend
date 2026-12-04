@@ -1,52 +1,66 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document } from 'mongoose';
 
-/**
- * Enum for user roles
- */
 export enum UserRole {
   TRAINER = 'trainer',
   TRAINEE = 'trainee',
 }
 
-/**
- * User Schema
- * Represents a Trainer or a Trainee
- */
-@Schema({ timestamps: true })
+@Schema({
+  timestamps: true,
+  toJSON: {
+    transform: (_document, returnedObject: Record<string, unknown>) => {
+      delete returnedObject.password;
+      return returnedObject;
+    },
+  },
+  toObject: {
+    transform: (_document, returnedObject: Record<string, unknown>) => {
+      delete returnedObject.password;
+      return returnedObject;
+    },
+  },
+})
 export class User extends Document {
-  @Prop({ required: true })
+  @Prop({ required: true, trim: true })
   name: string;
 
-  @Prop({ required: true, unique: true })
+  @Prop({
+    required: true,
+    unique: true,
+    lowercase: true,
+    trim: true,
+    index: true,
+  })
   email: string;
 
-  @Prop({ required: true })
-  password: string; // hashed password
+  @Prop({ required: true, select: false })
+  password: string;
 
-  @Prop({ required: true })
+  @Prop({ required: true, enum: Object.values(UserRole), index: true })
   role: UserRole;
 
-  @Prop()
+  @Prop({ trim: true })
   phone?: string;
 
-  @Prop()
+  @Prop({ trim: true })
   institution?: string;
 
-  @Prop({ default: '' })
+  @Prop({ default: '', trim: true })
   admNo: string;
- 
-  @Prop({ default: false })
-  isActive: boolean; // Trainer activates account
+
+  @Prop({ default: false, index: true })
+  isActive: boolean;
 
   @Prop({ type: [String], default: [] })
-  skills: string[]; // Skills learnt by trainee
+  skills: string[];
 
   @Prop({ type: [String], default: [] })
-  projects: string[]; // Project names or IDs
+  projects: string[];
 
-  @Prop({ default: Date.now })
-  lastLogin: Date;
+  @Prop()
+  lastLogin?: Date;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
+UserSchema.index({ role: 1, isActive: 1 });

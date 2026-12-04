@@ -1,13 +1,14 @@
 import {
-  Controller,
+  ForbiddenException,
   Get,
-  Post,
   Param,
-  Body,
+  Query,
   UseGuards,
+  Controller,
+  Post,
+  Body,
   Req,
 } from '@nestjs/common';
-
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -24,62 +25,42 @@ export class TrainerController {
     private readonly usersService: UsersService,
   ) {}
 
-  /**
-   * Get all trainees
-   */
   @Get('trainees')
-  async getAllTrainees() {
-    return this.usersService.getTrainees();
+  async getAllTrainees(
+    @Query('page') page = 1,
+    @Query('limit') limit = 50,
+  ) {
+    return this.usersService.getTrainees(page, limit);
   }
 
-  /**
-   * Activate a trainee account
-   */
   @Post('activate/:traineeId')
   async activateTrainee(@Param('traineeId') traineeId: string) {
     return this.usersService.activateTrainee(traineeId);
   }
 
-  /**
-   * Get all journals for a specific trainee
-   */
   @Get('journals/:traineeId')
   async getTraineeJournals(@Param('traineeId') traineeId: string) {
     return this.journalsService.getJournalsForTrainee(traineeId);
   }
 
-  /**
-   * Add a comment to a journal
-   */
   @Post('journals/:journalId/comment')
   async addComment(
     @Param('journalId') journalId: string,
     @Body() body: AddCommentDto,
-    @Req() req: any, // req.user is injected by JwtAuthGuard
+    @Req() req: { user: { userId: string } },
   ) {
-    const trainerId = req.user.userId;
-    return this.journalsService.addComment(journalId, trainerId, body);
+    return this.journalsService.addComment(journalId, req.user.userId, body);
   }
 
-  /**
-   * Trainer Dashboard
-   * Returns all trainees with summary of their journals:
-   * - total journals submitted
-   * - last submission date
-   */
   @Get('dashboard')
   async getDashboard() {
-    // Get all trainees
-    const trainees = await this.usersService.getTrainees();
+    const traineesResult = await this.usersService.getTrainees(1, 100);
+    const trainees = traineesResult.data as any[];
 
-    // Build dashboard summary for each trainee
-    const dashboard = await Promise.all(
+    return Promise.all(
       trainees.map(async (trainee) => {
-        // Convert ObjectId to string for service method
         const traineeId = trainee._id.toString();
-
-        const journals =
-          await this.journalsService.getJournalsForTrainee(traineeId);
+        const journals = await this.journalsService.getJournalsForTrainee(traineeId);
 
         return {
           trainee: {
@@ -100,7 +81,5 @@ export class TrainerController {
         };
       }),
     );
-
-    return dashboard;
   }
 }
