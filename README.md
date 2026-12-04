@@ -1,1 +1,247 @@
-Alcodist academy backend code
+# Alcodist Academy Backend
+
+> A production-oriented learning and mentorship platform where trainees work through learning activities, record their progress, and receive trainer oversight.
+
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![NestJS](https://img.shields.io/badge/NestJS-E0234E?logo=nestjs&logoColor=white)](https://nestjs.com/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+## About
+
+Alcodist Academy is a learning platform for junior engineers. Trainees sign in, work on learning activities, and record their progress. Trainers can oversee trainees, review their submitted learning journals, and provide feedback.
+
+This backend is the production-oriented API behind that experience. It supports authentication, role-aware access, trainee profiles, journal submissions, trainer oversight, and MongoDB persistence.
+
+> This is the platform trainees use to learn and log activity. It is not a teaching codebase whose primary product is instruction in software engineering, though the project is built with maintainable engineering practices.
+
+## Product workflow
+
+1. A trainee or trainer registers and signs in.
+2. A trainer oversees trainee accounts and can activate trainees.
+3. Trainees record their learning progress in dated journals.
+4. Trainers review trainee journals, see progress summaries, and add comments.
+
+The broader product direction is to let trainers assign learning tasks and let trainees complete and submit them. In the current API implementation, the trainee activity log is represented by journals; a complete task-assignment and task-submission workflow is not yet exposed by the controllers.
+
+## Features
+
+### Authentication and roles
+
+- Email/password authentication with bcrypt password hashing
+- JWT bearer tokens with one-day expiration
+- Separate trainee and trainer roles
+- JWT authentication and role-based guards
+- Inactive users are prevented from logging in
+
+### Trainee activity
+
+- Trainee dashboard with profile and journal summary
+- Dated journal creation, with future-dated submissions rejected
+- Journal history for tracking learning activity
+- Profile updates for institution, admission number, skills, projects, and phone
+
+### Trainer oversight
+
+- List trainees and activate trainee accounts
+- View a trainee's journal submissions
+- Comment on a journal
+- See trainee dashboard summaries, including journal counts and latest submission
+
+### Platform foundations
+
+- Modular NestJS application structure
+- MongoDB persistence through Mongoose
+- DTO validation with a global validation pipe
+- Startup checks for MongoDB connectivity
+- Health module and Jest testing setup
+
+## Technology Stack
+
+| Area | Technology |
+|---|---|
+| Language | TypeScript 5.9 |
+| Runtime | Node.js |
+| Framework | NestJS 11 |
+| Database | MongoDB |
+| ODM | Mongoose 9 |
+| Authentication | Passport, Passport JWT, JWT |
+| Password hashing | bcrypt |
+| Validation | class-validator, class-transformer |
+| Configuration | @nestjs/config |
+| Testing | Jest, ts-jest, Supertest |
+
+## Architecture
+
+```text
+src/
+├── main.ts                 # Bootstrap, validation, CORS, and database startup
+├── app.module.ts           # Root module and feature registration
+├── auth/                   # Login, JWT strategy, and role guards
+├── users/                  # User persistence, registration, and profiles
+├── trainees/               # Trainee dashboard, profile, and journal routes
+├── trainers/               # Trainer oversight and journal review routes
+├── journals/               # Journal service, DTOs, and schemas
+├── projects/               # Project schemas
+└── health/                 # Health endpoint and tests
+```
+
+### Request lifecycle
+
+```text
+HTTP request
+    │
+    ▼
+Controller ──► JWT authentication ──► Role authorization
+    │
+    ▼
+DTO validation ──► Feature service ──► Mongoose ──► MongoDB
+```
+
+`AppModule` loads configuration, connects to MongoDB, and registers the domain modules. Controllers define HTTP routes; services contain feature operations; Mongoose schemas define persisted data; and guards protect authenticated, role-specific endpoints.
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js 22 or later
+- npm
+- MongoDB (local or hosted)
+
+### Install
+
+```bash
+git clone https://github.com/muthomi101/academy-backend.git
+cd academy-backend
+npm install
+```
+
+Create a `.env` file in the project root (see [Configuration](#configuration)), then start the development server:
+
+```bash
+npm run start:dev
+```
+
+By default, the application listens on `http://localhost:3000`.
+
+### Production build
+
+```bash
+npm run build
+npm run start:prod
+```
+
+## Configuration
+
+| Variable | Required | Default | Description |
+|---|---:|---|---|
+| `MONGO_URI` | Yes | — | MongoDB connection string |
+| `JWT_SECRET` | Yes for secure deployment | — | Secret for signing and validating JWTs |
+| `PORT` | No | `3000` | HTTP port |
+
+Example local `.env`:
+
+```dotenv
+MONGO_URI=mongodb://127.0.0.1:27017/alcodist-academy
+JWT_SECRET=replace-with-a-long-random-secret
+PORT=3000
+```
+
+The application exits when `MONGO_URI` is missing or the database connection fails. Configure a strong `JWT_SECRET` in every environment. Do not use real credentials in committed files.
+
+## API Overview
+
+Authenticated endpoints expect:
+
+```http
+Authorization: Bearer <access_token>
+```
+
+### Authentication and users
+
+| Method | Route | Access | Purpose |
+|---|---|---|---|
+| `POST` | `/auth/login` | Public | Sign in and receive an access token |
+| `POST` | `/users/register` | Public | Register an account |
+
+### Trainee
+
+Base path: `/trainee` — requires the trainee role.
+
+| Method | Route | Purpose |
+|---|---|---|
+| `GET` | `/dashboard` | View trainee profile and journal summary |
+| `POST` | `/journal` | Submit a learning journal |
+| `PUT` | `/profile` | Update profile details |
+
+### Trainer
+
+Base path: `/trainer` — requires the trainer role.
+
+| Method | Route | Purpose |
+|---|---|---|
+| `GET` | `/trainees` | List trainees |
+| `POST` | `/activate/:traineeId` | Activate a trainee account |
+| `GET` | `/journals/:traineeId` | Review a trainee's journals |
+| `POST` | `/journals/:journalId/comment` | Add a comment to a journal |
+| `GET` | `/dashboard` | View trainee and journal summaries |
+
+### Health
+
+| Method | Route | Purpose |
+|---|---|---|
+| `GET` | `/health` | Check application health |
+
+The routes above reflect the current controller implementation. Task assignment and task-submission routes are not listed because they are not currently exposed by the API.
+
+## Development Commands
+
+```bash
+npm run start:dev  # Start with watch mode
+npm run build      # Compile the application
+npm run format     # Format source and test files
+npm run lint       # Lint and automatically fix TypeScript files
+npm test           # Run unit tests
+npm run test:cov   # Run tests with coverage
+npm run test:e2e   # Run end-to-end tests
+```
+
+## Security Notes
+
+- Passwords are hashed with bcrypt before persistence.
+- JWTs are sent using the Authorization Bearer scheme and expire after one day.
+- JWT and role guards protect trainee and trainer route groups.
+- The global `ValidationPipe` uses `whitelist: true` to remove undeclared DTO properties.
+- The application validates database availability before listening for requests.
+
+For deployment, use strong managed secrets, HTTPS, restrictive CORS origins, database backups, rate limiting, monitoring, and a reviewed account recovery process. Do not treat this README as a substitute for a deployment-specific security review.
+
+## Roadmap
+
+- Add an explicit trainer task-assignment workflow.
+- Allow trainees to view assigned tasks and submit task completions.
+- Link activity and submissions to assigned tasks for clearer progress tracking.
+- Expand automated coverage for authentication and role-protected workflows.
+- Add API contract documentation and deployment health/readiness guidance.
+
+## Contributing
+
+Contributions that improve the learning workflow, reliability, security, and maintainability are welcome.
+
+1. Create a feature branch from `master`.
+2. Keep controllers focused on HTTP concerns and put domain operations in services.
+3. Validate request inputs with DTOs.
+4. Protect sensitive endpoints with authentication and role guards.
+5. Add or update tests for behavior changes.
+6. Run the relevant checks before opening a pull request.
+
+```bash
+npm run format
+npm run lint
+npm test
+npm run build
+```
+
+## License
+
+This project is available under the [MIT License](LICENSE).
