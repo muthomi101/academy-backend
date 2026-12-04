@@ -2,7 +2,6 @@
   "name": "academy-backend",
   "version": "0.0.1",
   "description": "The backend API for Alcodist Academy's trainee learning and activity tracking platform",
-  "author": "",
   "private": true,
   "license": "MIT",
   "scripts": {
@@ -16,7 +15,6 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
-    "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json"
   },
   "engines": {
@@ -72,8 +70,14 @@
     "moduleFileExtensions": ["js", "json", "ts"],
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
-    "transform": { "^.+\\.(t|j)s$": "ts-jest" },
-    "collectCoverageFrom": ["**/*.(t|j)s"],
+    "transform": {
+      "^.+\\.(t|j)s$": "ts-jest"
+    },
+    "collectCoverageFrom": [
+      "**/*.(t|j)s",
+      "!**/*.spec.ts",
+      "!main.ts"
+    ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
   }

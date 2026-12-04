@@ -1,18 +1,36 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { HealthController } from './health.controller';
+import { ServiceUnavailableException } from '@nestjs/common';
 
 describe('HealthController', () => {
-  let controller: HealthController;
+  it('returns healthy status', async () => {
+    const healthService = {
+      check: jest.fn().mockResolvedValue({
+        status: 'ok',
+        server: 'ok',
+        db: 'ok',
+      }),
+    };
+    const controller = new HealthController(healthService as any);
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [HealthController],
-    }).compile();
-
-    controller = module.get<HealthController>(HealthController);
+    await expect(controller.check()).resolves.toEqual({
+      status: 'ok',
+      server: 'ok',
+      db: 'ok',
+    });
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
+  it('returns service unavailable on database failure', async () => {
+    const healthService = {
+      check: jest.fn().mockResolvedValue({
+        status: 'error',
+        server: 'ok',
+        db: 'error',
+      }),
+    };
+    const controller = new HealthController(healthService as any);
+
+    await expect(controller.check()).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
   });
 });
