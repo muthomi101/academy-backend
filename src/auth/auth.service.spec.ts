@@ -15,6 +15,7 @@ import * as bcrypt from 'bcrypt';
 describe('AuthService', () => {
   const usersService = {
     findByEmail: jest.fn(),
+    resetPassword: jest.fn(),
   };
   const jwtService = {
     sign: jest.fn().mockReturnValue('signed-access-token'),
@@ -55,6 +56,80 @@ describe('AuthService', () => {
     await expect(
       service.validateUser('trainee@example.com', 'wrong-password'),
     ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('resets the password when verification succeeds', async () => {
+    usersService.resetPassword.mockResolvedValue(true);
+
+    await expect(
+      service.resetPassword(
+        'trainee@example.com',
+        '+254723456101',
+        'new-secure-password',
+      ),
+    ).resolves.toEqual({ message: 'Password reset successfully' });
+    expect(usersService.resetPassword).toHaveBeenCalledWith(
+      'trainee@example.com',
+      '+254723456101',
+      'new-secure-password',
+    );
+  });
+
+  it('rejects generically when verification fails', async () => {
+    usersService.resetPassword.mockResolvedValue(false);
+
+    await expect(
+      service.resetPassword(
+        'trainee@example.com',
+        '+254700000000',
+        'new-secure-password',
+      ),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('locks reset attempts after repeated failures', async () => {
+    usersService.resetPassword.mockResolvedValue(false);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await expect(
+        service.resetPassword(
+          'trainee@example.com',
+          '+254700000000',
+          'new-secure-password',
+        ),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+    }
+
+    usersService.resetPassword.mockResolvedValue(true);
+    await expect(
+      service.resetPassword(
+        'trainee@example.com',
+        '+254723456101',
+        'new-secure-password',
+      ),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(usersService.resetPassword).toHaveBeenCalledTimes(5);
+  });
+
+  it('caps successful resets per window', async () => {
+    usersService.resetPassword.mockResolvedValue(true);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await expect(
+        service.resetPassword(
+          'trainee@example.com',
+          '+254723456101',
+          'new-secure-password',
+        ),
+      ).resolves.toEqual({ message: 'Password reset successfully' });
+    }
+
+    await expect(
+      service.resetPassword(
+        'trainee@example.com',
+        '+254723456101',
+        'new-secure-password',
+      ),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(usersService.resetPassword).toHaveBeenCalledTimes(3);
   });
 
   it('returns a signed access token and role', () => {

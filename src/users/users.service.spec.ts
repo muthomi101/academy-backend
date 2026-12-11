@@ -8,6 +8,7 @@ type MockUserModel = jest.Mock & {
   findById: jest.Mock;
   find: jest.Mock;
   findOneAndUpdate: jest.Mock;
+  updateOne: jest.Mock;
   countDocuments: jest.Mock;
 };
 
@@ -15,6 +16,8 @@ jest.mock('bcrypt', () => ({
   hash: jest.fn().mockResolvedValue('hashed-password'),
   compare: jest.fn().mockResolvedValue(true),
 }));
+
+import * as bcrypt from 'bcrypt';
 
 describe('UsersService', () => {
   const createQuery = (value: any) => ({
@@ -38,6 +41,7 @@ describe('UsersService', () => {
     userModel.findById = jest.fn();
     userModel.find = jest.fn();
     userModel.findOneAndUpdate = jest.fn();
+    userModel.updateOne = jest.fn();
     userModel.countDocuments = jest.fn();
 
     service = new UsersService(userModel as unknown as Model<User>);
@@ -125,6 +129,73 @@ describe('UsersService', () => {
       total: 2,
       totalPages: 1,
     });
+  });
+
+  it('resets the password when the phone matches after normalization', async () => {
+    userModel.findOne.mockReturnValue({
+      exec: jest
+        .fn()
+        .mockResolvedValue({ _id: 'user-1', phone: '+254723456101' }),
+    });
+    userModel.updateOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+    });
+
+    await expect(
+      service.resetPassword(
+        'Trainee@Example.com',
+        '0723 456-101',
+        'new-secure-password',
+      ),
+    ).resolves.toBe(true);
+    expect(userModel.updateOne).toHaveBeenCalledWith(
+      { _id: 'user-1' },
+      { $set: { password: 'hashed-password' } },
+    );
+  });
+
+  it('does not reset when the phone does not match (and never hashes)', async () => {
+    (bcrypt.hash as jest.Mock).mockClear();
+    userModel.findOne.mockReturnValue({
+      exec: jest
+        .fn()
+        .mockResolvedValue({ _id: 'user-1', phone: '+254723456101' }),
+    });
+
+    await expect(
+      service.resetPassword(
+        'trainee@example.com',
+        '+254799999999',
+        'new-secure-password',
+      ),
+    ).resolves.toBe(false);
+    expect(bcrypt.hash).not.toHaveBeenCalled();
+    expect(userModel.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('does not reset for an unknown email or a missing phone', async () => {
+    userModel.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(null),
+    });
+    await expect(
+      service.resetPassword(
+        'nobody@example.com',
+        '+254723456101',
+        'new-secure-password',
+      ),
+    ).resolves.toBe(false);
+
+    userModel.findOne.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ _id: 'user-2' }),
+    });
+    await expect(
+      service.resetPassword(
+        'trainee@example.com',
+        '+254723456101',
+        'new-secure-password',
+      ),
+    ).resolves.toBe(false);
+    expect(userModel.updateOne).not.toHaveBeenCalled();
   });
 
   it('returns null for findById with an invalid id', async () => {

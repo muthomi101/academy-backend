@@ -169,6 +169,7 @@ Authorization: Bearer <access_token>
 | Method | Route | Access | Purpose |
 |---|---|---|---|
 | `POST` | `/auth/login` | Public | Sign in and receive an access token |
+| `POST` | `/auth/reset-password` | Public | Reset password after verifying the email + phone number on file (rate-limited) |
 | `POST` | `/users/register` | Public | Register an account |
 
 ### Trainee

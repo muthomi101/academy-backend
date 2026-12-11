@@ -11,6 +11,20 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { User, UserRole } from './schemas/user.schema';
 
+/**
+ * Canonicalizes a phone number for comparison: drops spaces/dashes/
+ * brackets and rewrites a leading trunk 0 (or a bare 254 country code)
+ * to the +254 form, so stored and supplied numbers match regardless of
+ * the format each was entered in.
+ */
+function normalizePhone(phone: string): string {
+  const trimmed = phone.trim().replace(/[\s\-()]/g, '');
+  if (trimmed.startsWith('+')) return trimmed;
+  if (/^254\d+$/.test(trimmed)) return `+${trimmed}`;
+  if (trimmed.startsWith('0')) return `+254${trimmed.slice(1)}`;
+  return trimmed;
+}
+
 @Injectable()
 export class UsersService {
   private readonly bcryptRounds = 12;
@@ -63,6 +77,33 @@ export class UsersService {
       .findOne({ email: email.trim().toLowerCase() })
       .select('+password')
       .exec();
+  }
+
+  /**
+   * Resets a password after verifying the supplied phone matches the
+   * one on file for the account (any role). Returns false — without
+   * hashing — for an unknown email, an account with no phone on file,
+   * or a phone mismatch, so callers can fail generically. The account's
+   * isActive state is deliberately left unchanged.
+   */
+  async resetPassword(
+    email: string,
+    phone: string,
+    newPassword: string,
+  ): Promise<boolean> {
+    const user = await this.userModel
+      .findOne({ email: email.trim().toLowerCase() })
+      .exec();
+
+    if (!user?.phone) return false;
+    if (normalizePhone(user.phone) !== normalizePhone(phone)) return false;
+
+    const hashedPassword = await bcrypt.hash(newPassword, this.bcryptRounds);
+    const result = await this.userModel
+      .updateOne({ _id: user._id }, { $set: { password: hashedPassword } })
+      .exec();
+
+    return result.matchedCount > 0;
   }
 
   async findById(id: string): Promise<User | null> {
@@ -127,7 +168,7 @@ export class UsersService {
   async updateProfile(
     userId: string,
     body: UpdateProfileDto,
-  ): Promise<User | null> {
+  ): Promise<User> {
     const user = await this.userModel.findById(userId);
     if (!user) throw new NotFoundException('User not found');
 
