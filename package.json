@@ -15,7 +15,9 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "db:migrate": "ts-node --transpile-only -r tsconfig-paths/register src/scripts/db-migrate.ts",
+    "db:seed": "ts-node --transpile-only -r tsconfig-paths/register src/scripts/db-seed.ts"
   },
   "engines": {
     "node": ">=22.0.0",
