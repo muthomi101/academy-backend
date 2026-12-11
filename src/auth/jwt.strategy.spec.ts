@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { UnauthorizedException } from '@nestjs/common';
 import { JwtStrategy } from './jwt.strategy';
 import { UserRole } from '../users/schemas/user.schema';
 
@@ -10,6 +11,18 @@ describe('JwtStrategy', () => {
     expect(() => new JwtStrategy(configWith(undefined))).toThrow(
       'JWT_SECRET is required',
     );
+  });
+
+  it('rejects non-access token types', () => {
+    const strategy = new JwtStrategy(configWith('test-secret'));
+
+    expect(() =>
+      strategy.validate({
+        sub: 'user-1',
+        role: UserRole.TRAINEE,
+        typ: 'refresh',
+      }),
+    ).toThrow(UnauthorizedException);
   });
 
   it('maps the token payload to the authenticated user', () => {
