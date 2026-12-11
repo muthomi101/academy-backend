@@ -7,6 +7,7 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { UsersModule } from '../users/users.module';
 import { JwtStrategy } from './jwt.strategy';
+import { requireJwtSecret } from './jwt-secret';
 import type { SignOptions } from 'jsonwebtoken';
 
 @Module({
@@ -19,8 +20,10 @@ import type { SignOptions } from 'jsonwebtoken';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
-        const secret = config.get<string>('JWT_SECRET');
-        if (!secret) throw new Error('JWT_SECRET is required');
+        const secret = requireJwtSecret(
+          config.get<string>('JWT_SECRET'),
+          config.get<string>('NODE_ENV'),
+        );
 
         return {
           secret,

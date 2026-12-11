@@ -54,8 +54,8 @@ export class TrainerController {
   }
 
   @Get('dashboard')
-  async getDashboard() {
-    const traineesResult = await this.usersService.getTrainees(1, 100);
+  async getDashboard(@Query('page') page = 1, @Query('limit') limit = 100) {
+    const traineesResult = await this.usersService.getTrainees(page, limit);
     const trainees = traineesResult.data;
 
     const summaries = await this.journalsService.getJournalSummaries(

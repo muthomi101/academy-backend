@@ -206,4 +206,25 @@ describe('Alcodist Academy API (e2e)', () => {
     ).comments;
     expect(comments.map((comment) => comment.comment)).toContain(commentText);
   });
+
+  it('resets the trainee password verified by the phone on file', async () => {
+    // The profile test above set the trainee phone to +254700000000;
+    // the reformatted local variant must verify against it.
+    const reset = await request(app.getHttpServer() as Server)
+      .post('/api/auth/reset-password')
+      .send({
+        email: TRAINEE_EMAIL,
+        phone: '0700 000-000',
+        newPassword: 'reset-e2e-password-1',
+      })
+      .expect(201);
+    expect((reset.body as unknown as { message: string }).message).toBe(
+      'Password reset successfully',
+    );
+
+    await request(app.getHttpServer() as Server)
+      .post('/api/auth/login')
+      .send({ email: TRAINEE_EMAIL, password: E2E_PASSWORD })
+      .expect(401);
+  });
 });

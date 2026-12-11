@@ -147,6 +147,7 @@ npm run start:prod
 | `API_PREFIX` | No | `api` | Global route prefix |
 | `NODE_ENV` | No | `development` | Reported by the health endpoint |
 | `PORT` | No | `3000` | HTTP port |
+| `TRUST_PROXY` | No | unset | Set (e.g. `1`) only behind a trusted reverse proxy, so rate limiting sees real client IPs |
 
 Example local `.env`:
 
@@ -229,6 +230,13 @@ npm run test:e2e   # Run end-to-end tests
 - The application validates database availability before listening for requests.
 
 For deployment, use strong managed secrets, HTTPS, restrictive CORS origins, database backups, rate limiting, monitoring, and a reviewed account recovery process. Do not treat this README as a substitute for a deployment-specific security review.
+
+## Deployment Notes
+
+- Take a backup/snapshot (Atlas PITR) first, then run `npm run db:migrate` against production **before** starting the new code — from a host/CI checkout with the prod env, or `node dist/scripts/db-migrate.js` inside the image (the npm script needs devDependencies). It syncs indexes to the schemas (dropping undeclared ones) and fails fast on duplicate emails/project names without changing anything.
+- Registration only creates inactive trainees. Bootstrap the first trainer with `TRAINER_EMAIL=... TRAINER_PASSWORD=... TRAINER_NAME=... npm run db:create-trainer`.
+- In production set `NODE_ENV=production` (disables startup index builds; `JWT_SECRET` must be ≥32 chars and not the example placeholder), `CORS_ORIGINS` to the frontend origin(s), and `TRUST_PROXY=1` when behind a reverse proxy.
+- Enable database backups and verify a restore; ship logs out of the container and alert on `/api/health` and 5xx responses.
 
 ## Roadmap
 

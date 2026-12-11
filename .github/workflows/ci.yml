@@ -24,4 +24,5 @@ jobs:
       - run: npx eslint "{src,apps,libs,test}/**/*.ts"
       - run: npm run build
       - run: npm test
+      - run: docker build -t academy-backend:ci .
       - run: npm run test:e2e

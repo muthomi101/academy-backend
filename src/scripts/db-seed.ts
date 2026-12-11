@@ -331,6 +331,29 @@ async function seed(): Promise<void> {
       `[DbSeed] Seeding ${describeMongoUri(uri)} (MONGO_PROFILE=${profile || 'legacy MONGO_URI'})`,
     );
 
+    // Refuse by resolved target, not just the profile label: a legacy
+    // MONGO_URI or a mislabeled local URI must never seed sample
+    // (known-password) accounts into a remote/production database.
+    const LOCAL_SEED_HOSTS = new Set([
+      '127.0.0.1',
+      'localhost',
+      '::1',
+      '[::1]',
+      'mongo',
+      'host.docker.internal',
+    ]);
+    let seedHost = '';
+    try {
+      seedHost = new URL(uri).hostname;
+    } catch {
+      seedHost = '';
+    }
+    if (!LOCAL_SEED_HOSTS.has(seedHost)) {
+      throw new Error(
+        `Refusing to seed non-local MongoDB host "${seedHost || 'unknown'}". Seeding is only allowed against a local database.`,
+      );
+    }
+
     const connection = app.get<Connection>(getConnectionToken());
     const userModel = app.get<Model<User>>(getModelToken(User.name));
     const journalModel = app.get<Model<JournalDocument>>(

@@ -32,4 +32,11 @@ describe('HealthService', () => {
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
+
+  it('liveness does not touch the database', () => {
+    expect(service.checkLive()).toEqual({
+      status: 'ok',
+      server: 'ok',
+    });
+  });
 });

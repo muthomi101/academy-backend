@@ -150,7 +150,10 @@ describe('UsersService', () => {
     ).resolves.toBe(true);
     expect(userModel.updateOne).toHaveBeenCalledWith(
       { _id: 'user-1' },
-      { $set: { password: 'hashed-password' } },
+      {
+        $set: { password: 'hashed-password' },
+        $inc: { tokenVersion: 1 },
+      },
     );
   });
 

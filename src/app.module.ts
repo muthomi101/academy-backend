@@ -27,6 +27,9 @@ import { JournalsModule } from './journals/journals.module';
 
         return {
           uri,
+          // Indexes are built by db:migrate in production; only local
+          // dev/test get automatic index builds at startup.
+          autoIndex: process.env.NODE_ENV !== 'production',
           serverSelectionTimeoutMS: 5000,
           maxPoolSize: 20,
           minPoolSize: 2,

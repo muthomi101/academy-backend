@@ -34,6 +34,7 @@ export class CreateUserDto {
 
   @IsOptional()
   @IsString()
+  @MinLength(7)
   @MaxLength(30)
   @Transform(trimString)
   phone?: string;

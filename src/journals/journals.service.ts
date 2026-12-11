@@ -15,6 +15,23 @@ export interface JournalSummary {
   lastSubmission: Date | null;
 }
 
+// Calendar days are compared in the academy's timezone so a journal
+// submitted after midnight EAT is not rejected because the server
+// (typically UTC) still sees the previous day. Format yields YYYY-MM-DD.
+const JOURNAL_TIME_ZONE = 'Africa/Nairobi';
+function calendarDay(date: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: JOURNAL_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
+// Bounds the embedded comments array (and therefore document/payload
+// growth) — well above any realistic per-journal discussion.
+const MAX_COMMENTS_PER_JOURNAL = 500;
+
 @Injectable()
 export class JournalsService {
   constructor(
@@ -32,10 +49,7 @@ export class JournalsService {
       if (Number.isNaN(journalDate.getTime())) {
         throw new BadRequestException('date must be a valid date');
       }
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      journalDate.setHours(0, 0, 0, 0);
-      if (journalDate > today) {
+      if (calendarDay(journalDate) > calendarDay(new Date())) {
         throw new ForbiddenException(
           'Cannot submit a journal for a future date',
         );
@@ -47,7 +61,8 @@ export class JournalsService {
       title: dto.title,
       description: dto.description,
       githubLink: dto.githubLink,
-      date: dto.date,
+      // date is optional in the DTO but required by the schema.
+      date: dto.date ?? new Date(),
       comments: [],
     });
 
@@ -141,7 +156,10 @@ export class JournalsService {
 
     const journal = await this.journalModel
       .findOneAndUpdate(
-        { _id: journalId },
+        {
+          _id: journalId,
+          $expr: { $lt: [{ $size: '$comments' }, MAX_COMMENTS_PER_JOURNAL] },
+        },
         {
           $push: {
             comments: {
@@ -155,7 +173,13 @@ export class JournalsService {
       )
       .exec();
 
-    if (!journal) throw new NotFoundException('Journal not found');
+    if (!journal) {
+      const exists = await this.journalModel.findById(journalId);
+      if (!exists) throw new NotFoundException('Journal not found');
+      throw new BadRequestException(
+        'This journal already has the maximum number of comments',
+      );
+    }
     return journal;
   }
 }

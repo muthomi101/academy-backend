@@ -1,9 +1,0 @@
-Sample local login credentials (seeded by `npm run db:seed` — local dev only, do not reuse elsewhere)
-
-Trainer
-email: david.otieno@alcodist.academy
-password: Password123!
-
-Trainee
-email: brian.kamau@alcodist.academy
-password: Password123!

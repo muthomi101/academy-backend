@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
@@ -23,10 +23,12 @@ interface ResetAttemptState {
   failures: number;
   lockedUntil: number;
   resetTimestamps: number[];
+  lastAttemptAt: number;
 }
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly resetAttempts = new Map<string, ResetAttemptState>();
 
   constructor(
@@ -43,6 +45,7 @@ export class AuthService {
       user?.password ?? DUMMY_PASSWORD_HASH,
     );
     if (!user || !user.isActive || !isMatch) {
+      this.logger.warn(`Login failed for ${email.trim().toLowerCase()}`);
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -57,9 +60,11 @@ export class AuthService {
     const state = this.resetStateFor(key, now);
 
     if (state.lockedUntil > now) {
+      this.logger.warn(`Password reset blocked (locked out): ${key}`);
       throw new UnauthorizedException('Invalid credentials');
     }
     if (state.resetTimestamps.length >= MAX_SUCCESSFUL_RESETS) {
+      this.logger.warn(`Password reset blocked (hourly cap reached): ${key}`);
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -71,9 +76,11 @@ export class AuthService {
 
     if (!reset) {
       state.failures += 1;
+      this.logger.warn(`Password reset verification failed: ${key}`);
       if (state.failures >= MAX_RESET_FAILURES) {
         state.lockedUntil = now + RESET_LOCKOUT_MS;
         state.failures = 0;
+        this.logger.warn(`Password reset locked out: ${key}`);
       }
       throw new UnauthorizedException('Invalid credentials');
     }
@@ -81,15 +88,22 @@ export class AuthService {
     state.failures = 0;
     state.lockedUntil = 0;
     state.resetTimestamps.push(now);
+    this.logger.log(`Password reset succeeded: ${key}`);
     return { message: 'Password reset successfully' };
   }
 
   private resetStateFor(key: string, now: number): ResetAttemptState {
     let state = this.resetAttempts.get(key);
     if (!state) {
-      state = { failures: 0, lockedUntil: 0, resetTimestamps: [] };
+      state = {
+        failures: 0,
+        lockedUntil: 0,
+        resetTimestamps: [],
+        lastAttemptAt: now,
+      };
       this.resetAttempts.set(key, state);
     }
+    state.lastAttemptAt = now;
 
     state.resetTimestamps = state.resetTimestamps.filter(
       (timestamp) => now - timestamp < RESET_WINDOW_MS,
@@ -99,15 +113,28 @@ export class AuthService {
       state.failures = 0;
     }
 
-    // Opportunistically drop fully-expired entries so the map cannot
-    // grow without bound under distinct-email probing.
+    // Opportunistically drop expired entries so the map cannot grow
+    // without bound under distinct-email probing: an entry is prunable
+    // once its lockout has expired, it has been idle for a full reset
+    // window, and it holds no recent successful resets.
     if (this.resetAttempts.size > 1000) {
       for (const [entryKey, entry] of this.resetAttempts) {
         const fresh =
           entry.resetTimestamps.filter(
             (timestamp) => now - timestamp < RESET_WINDOW_MS,
           ).length > 0;
-        if (entry.lockedUntil <= now && entry.failures === 0 && !fresh) {
+        const idleExpired = now - entry.lastAttemptAt > RESET_WINDOW_MS;
+        if (entry.lockedUntil <= now && idleExpired && !fresh) {
+          this.resetAttempts.delete(entryKey);
+        }
+      }
+
+      // Hard bound as a backstop against a fast distinct-email flood.
+      if (this.resetAttempts.size > 5000) {
+        const oldest = [...this.resetAttempts.entries()].sort(
+          (a, b) => a[1].lastAttemptAt - b[1].lastAttemptAt,
+        );
+        for (const [entryKey] of oldest.slice(0, oldest.length - 5000)) {
           this.resetAttempts.delete(entryKey);
         }
       }
@@ -117,7 +144,12 @@ export class AuthService {
   }
 
   login(user: User) {
-    const payload = { sub: user._id, role: user.role, typ: 'access' };
+    const payload = {
+      sub: user._id,
+      role: user.role,
+      typ: 'access',
+      tv: user.tokenVersion ?? 0,
+    };
 
     return {
       accessToken: this.jwtService.sign(payload),

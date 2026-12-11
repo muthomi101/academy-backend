@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection, ConnectionStates } from 'mongoose';
 
+const PING_TIMEOUT_MS = 2000;
+
 @Injectable()
 export class HealthService {
   constructor(
@@ -10,6 +12,12 @@ export class HealthService {
     private readonly configService: ConfigService,
   ) {}
 
+  /** Liveness: the process is up. Never touches the database. */
+  checkLive() {
+    return { status: 'ok', server: 'ok' };
+  }
+
+  /** Readiness: the database answers a ping within a tight timeout. */
   async check() {
     const state = this.mongoConnection.readyState;
     const dbConnected = state === ConnectionStates.connected;
@@ -23,8 +31,18 @@ export class HealthService {
       };
     }
 
+    let timer: NodeJS.Timeout | undefined;
     try {
-      await this.mongoConnection.db?.admin().ping();
+      await Promise.race([
+        this.mongoConnection.db?.admin().ping() ??
+          Promise.reject(new Error('MongoDB client unavailable')),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(
+            () => reject(new Error('MongoDB ping timed out')),
+            PING_TIMEOUT_MS,
+          );
+        }),
+      ]);
       return {
         status: 'ok',
         server: 'ok',
@@ -34,6 +52,8 @@ export class HealthService {
       };
     } catch {
       return { status: 'error', server: 'ok', db: 'error' };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 }

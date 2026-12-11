@@ -53,6 +53,41 @@ describe('JournalsService', () => {
     });
   });
 
+  it('defaults the date to now when omitted', async () => {
+    const traineeId = new Types.ObjectId().toString();
+
+    const result = await service.createJournal(traineeId, {
+      title: 'Learning activity',
+      description: 'Completed a NestJS exercise',
+    });
+
+    expect(result.date).toBeInstanceOf(Date);
+  });
+
+  it('judges future dates by the Nairobi calendar day, not server UTC', async () => {
+    const traineeId = new Types.ObjectId().toString();
+    // 21:30Z on Dec 11 is already Dec 12 in Nairobi (UTC+3).
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-11T21:30:00.000Z'));
+    try {
+      await expect(
+        service.createJournal(traineeId, {
+          title: 'Learning activity',
+          description: 'Completed a NestJS exercise',
+          date: '2026-12-12',
+        }),
+      ).resolves.toMatchObject({ title: 'Learning activity' });
+      await expect(
+        service.createJournal(traineeId, {
+          title: 'Learning activity',
+          description: 'Completed a NestJS exercise',
+          date: '2026-12-13',
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('rejects an invalid trainee id', async () => {
     await expect(
       service.createJournal('invalid', {
@@ -135,6 +170,7 @@ describe('JournalsService', () => {
     journalModel.findOneAndUpdate.mockReturnValue({
       exec: jest.fn().mockResolvedValue(null),
     });
+    journalModel.findById.mockResolvedValue(null);
 
     await expect(
       service.addComment(
@@ -143,6 +179,21 @@ describe('JournalsService', () => {
         { comment: 'Good progress' },
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('rejects comments beyond the per-journal cap', async () => {
+    journalModel.findOneAndUpdate.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(null),
+    });
+    journalModel.findById.mockResolvedValue({ _id: 'journal-1' });
+
+    await expect(
+      service.addComment(
+        new Types.ObjectId().toString(),
+        new Types.ObjectId().toString(),
+        { comment: 'One too many' },
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('adds a comment atomically with $push', async () => {

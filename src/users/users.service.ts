@@ -100,7 +100,11 @@ export class UsersService {
 
     const hashedPassword = await bcrypt.hash(newPassword, this.bcryptRounds);
     const result = await this.userModel
-      .updateOne({ _id: user._id }, { $set: { password: hashedPassword } })
+      .updateOne(
+        { _id: user._id },
+        // Bumping tokenVersion revokes every outstanding access token.
+        { $set: { password: hashedPassword }, $inc: { tokenVersion: 1 } },
+      )
       .exec();
 
     return result.matchedCount > 0;

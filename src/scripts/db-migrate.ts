@@ -42,6 +42,39 @@ async function migrate(): Promise<void> {
       projectModel,
     ];
 
+    // Preflight: syncIndexes would fail partway through if unique-index
+    // data conflicts exist. Fail before changing anything instead.
+    const duplicateChecks: Array<{
+      label: string;
+      duplicates: unknown[];
+    }> = [
+      {
+        label: 'email',
+        duplicates: await models[0]
+          .aggregate([
+            { $group: { _id: { $toLower: '$email' }, count: { $sum: 1 } } },
+            { $match: { count: { $gt: 1 } } },
+          ])
+          .exec(),
+      },
+      {
+        label: 'project name',
+        duplicates: await projectModel
+          .aggregate([
+            { $group: { _id: '$name', count: { $sum: 1 } } },
+            { $match: { count: { $gt: 1 } } },
+          ])
+          .exec(),
+      },
+    ];
+    for (const { label, duplicates } of duplicateChecks) {
+      if (duplicates.length > 0) {
+        throw new Error(
+          `Cannot sync indexes: ${duplicates.length} duplicate ${label}(s) exist. Resolve the duplicates first.`,
+        );
+      }
+    }
+
     for (const model of models) {
       const collectionName = model.collection.name;
       const existing = await connection.db

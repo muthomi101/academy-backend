@@ -52,6 +52,11 @@ export class User extends Document {
   @Prop({ default: false })
   isActive: boolean;
 
+  // Bumped on password reset; access tokens embed the value at login
+  // (claim `tv`) and JwtStrategy rejects tokens with a stale value.
+  @Prop({ default: 0 })
+  tokenVersion: number;
+
   @Prop({ type: [String], default: [] })
   skills: string[];
 

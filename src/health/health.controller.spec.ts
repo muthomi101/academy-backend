@@ -10,6 +10,7 @@ describe('HealthController', () => {
         server: 'ok',
         db: 'ok',
       }),
+      checkLive: jest.fn().mockResolvedValue({ status: 'ok', server: 'ok' }),
     };
     const controller = new HealthController(
       healthService as unknown as HealthService,
@@ -20,6 +21,22 @@ describe('HealthController', () => {
       server: 'ok',
       db: 'ok',
     });
+  });
+
+  it('returns liveness without a database check', () => {
+    const healthService = {
+      check: jest.fn(),
+      checkLive: jest.fn().mockReturnValue({ status: 'ok', server: 'ok' }),
+    };
+    const controller = new HealthController(
+      healthService as unknown as HealthService,
+    );
+
+    expect(controller.checkLive()).toEqual({
+      status: 'ok',
+      server: 'ok',
+    });
+    expect(healthService.check).not.toHaveBeenCalled();
   });
 
   it('returns service unavailable on database failure', async () => {

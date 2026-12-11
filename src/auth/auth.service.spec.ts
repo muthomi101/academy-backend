@@ -141,5 +141,8 @@ describe('AuthService', () => {
       expiresIn: '1d',
       role: 'trainee',
     });
+    expect(jwtService.sign).toHaveBeenCalledWith(
+      expect.objectContaining({ tv: 0 }),
+    );
   });
 });

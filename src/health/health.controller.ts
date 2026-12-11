@@ -5,6 +5,11 @@ import { HealthService } from './health.service';
 export class HealthController {
   constructor(private readonly healthService: HealthService) {}
 
+  @Get('live')
+  checkLive() {
+    return this.healthService.checkLive();
+  }
+
   @Get()
   async check() {
     const health = await this.healthService.check();

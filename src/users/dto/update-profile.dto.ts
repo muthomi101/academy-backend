@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  MinLength,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 
@@ -20,6 +21,7 @@ const trimStringArray = ({ value }: { value: unknown }): unknown =>
 export class UpdateProfileDto {
   @IsOptional()
   @IsString()
+  @MinLength(7)
   @MaxLength(30)
   @Transform(trimString)
   phone?: string;
