@@ -1,20 +1,30 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { JournalsService } from './journals.service';
-import { Types } from 'mongoose';
+import { Model, Types } from 'mongoose';
+import type { JournalDocument } from './schemas/journal.schema';
+
+type MockJournalModel = jest.Mock & {
+  find: jest.Mock;
+  findById: jest.Mock;
+};
 
 describe('JournalsService', () => {
   let service: JournalsService;
-  let journalModel: any;
+  let journalModel: MockJournalModel;
 
   beforeEach(() => {
-    journalModel = jest.fn().mockImplementation((data) => ({
-      ...data,
-      save: jest.fn().mockResolvedValue({ ...data, _id: 'journal-1' }),
-    }));
+    journalModel = jest
+      .fn()
+      .mockImplementation((data: Record<string, unknown>) => ({
+        ...data,
+        save: jest.fn().mockResolvedValue({ ...data, _id: 'journal-1' }),
+      })) as unknown as MockJournalModel;
     journalModel.find = jest.fn();
     journalModel.findById = jest.fn();
 
-    service = new JournalsService(journalModel);
+    service = new JournalsService(
+      journalModel as unknown as Model<JournalDocument>,
+    );
   });
 
   it('creates a journal for a valid trainee id', async () => {
@@ -46,6 +56,7 @@ describe('JournalsService', () => {
     const traineeId = new Types.ObjectId().toString();
     const query = {
       sort: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
       exec: jest.fn().mockResolvedValue([{ _id: 'journal-1' }]),
     };
     journalModel.find.mockReturnValue(query);
@@ -53,7 +64,7 @@ describe('JournalsService', () => {
     await expect(service.getJournalsForTrainee(traineeId)).resolves.toEqual([
       { _id: 'journal-1' },
     ]);
-    expect(query.sort).toHaveBeenCalledWith({ date: -1 });
+    expect(query.sort).toHaveBeenCalledWith({ date: -1, createdAt: -1 });
   });
 
   it('rejects comments on a missing journal', async () => {

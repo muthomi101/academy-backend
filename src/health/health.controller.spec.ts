@@ -1,4 +1,5 @@
 import { HealthController } from './health.controller';
+import { HealthService } from './health.service';
 import { ServiceUnavailableException } from '@nestjs/common';
 
 describe('HealthController', () => {
@@ -10,7 +11,9 @@ describe('HealthController', () => {
         db: 'ok',
       }),
     };
-    const controller = new HealthController(healthService as any);
+    const controller = new HealthController(
+      healthService as unknown as HealthService,
+    );
 
     await expect(controller.check()).resolves.toEqual({
       status: 'ok',
@@ -27,7 +30,9 @@ describe('HealthController', () => {
         db: 'error',
       }),
     };
-    const controller = new HealthController(healthService as any);
+    const controller = new HealthController(
+      healthService as unknown as HealthService,
+    );
 
     await expect(controller.check()).rejects.toBeInstanceOf(
       ServiceUnavailableException,

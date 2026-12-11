@@ -1,10 +1,14 @@
-import { BadRequestException, ExecutionContext } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { UsersController } from './users.controller';
+import { UsersService } from './users.service';
+import type { CreateUserDto } from './dto/create-user.dto';
 
 describe('UsersController', () => {
   it('rejects a role supplied during public registration', async () => {
     const usersService = { create: jest.fn() };
-    const controller = new UsersController(usersService as any);
+    const controller = new UsersController(
+      usersService as unknown as UsersService,
+    );
 
     await expect(
       controller.register({
@@ -12,7 +16,7 @@ describe('UsersController', () => {
         email: 'trainee@example.com',
         password: 'long-secure-password',
         role: 'trainer',
-      } as any),
+      } as unknown as CreateUserDto),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(usersService.create).not.toHaveBeenCalled();
   });
@@ -27,13 +31,15 @@ describe('UsersController', () => {
       }),
     };
     const usersService = { create: jest.fn().mockResolvedValue(user) };
-    const controller = new UsersController(usersService as any);
+    const controller = new UsersController(
+      usersService as unknown as UsersService,
+    );
 
     const result = await controller.register({
       name: 'Trainee',
       email: 'trainee@example.com',
       password: 'long-secure-password',
-    } as any);
+    });
 
     expect(result).not.toHaveProperty('password');
   });

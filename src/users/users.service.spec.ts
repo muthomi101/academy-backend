@@ -1,6 +1,14 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
+import { Model } from 'mongoose';
 import { UsersService } from './users.service';
-import { UserRole } from './schemas/user.schema';
+import { User, UserRole } from './schemas/user.schema';
+
+type MockUserModel = jest.Mock & {
+  findOne: jest.Mock;
+  findById: jest.Mock;
+  find: jest.Mock;
+  countDocuments: jest.Mock;
+};
 
 jest.mock('bcrypt', () => ({
   hash: jest.fn().mockResolvedValue('hashed-password'),
@@ -10,23 +18,27 @@ jest.mock('bcrypt', () => ({
 describe('UsersService', () => {
   const createQuery = (value: any) => ({
     exec: jest.fn().mockResolvedValue(value),
+    select: jest.fn().mockReturnThis(),
+    lean: jest.fn().mockResolvedValue(value),
   });
 
   let service: UsersService;
-  let userModel: any;
+  let userModel: MockUserModel;
 
   beforeEach(() => {
-    userModel = jest.fn().mockImplementation((data) => ({
-      ...data,
-      save: jest.fn().mockResolvedValue({ ...data, _id: 'user-1' }),
-    }));
+    userModel = jest
+      .fn()
+      .mockImplementation((data: Record<string, unknown>) => ({
+        ...data,
+        save: jest.fn().mockResolvedValue({ ...data, _id: 'user-1' }),
+      })) as unknown as MockUserModel;
 
     userModel.findOne = jest.fn();
     userModel.findById = jest.fn();
     userModel.find = jest.fn();
     userModel.countDocuments = jest.fn();
 
-    service = new UsersService(userModel);
+    service = new UsersService(userModel as unknown as Model<User>);
   });
 
   it('creates a trainee with a hashed password', async () => {
@@ -36,7 +48,7 @@ describe('UsersService', () => {
       name: 'A Trainee',
       email: 'trainee@example.com',
       password: 'long-secure-password',
-    } as any);
+    });
 
     expect(result).toMatchObject({
       role: UserRole.TRAINEE,
@@ -53,12 +65,12 @@ describe('UsersService', () => {
         name: 'A Trainee',
         email: 'trainee@example.com',
         password: 'long-secure-password',
-      } as any),
+      }),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('does not activate a missing trainee', async () => {
-    userModel.findById.mockResolvedValue(null);
+    userModel.findOne.mockResolvedValue(null);
 
     await expect(service.activateTrainee('missing')).rejects.toBeInstanceOf(
       NotFoundException,
@@ -70,7 +82,7 @@ describe('UsersService', () => {
       isActive: false,
       save: jest.fn().mockResolvedValue({ isActive: true }),
     };
-    userModel.findById.mockResolvedValue(trainee);
+    userModel.findOne.mockResolvedValue(trainee);
 
     await expect(service.activateTrainee('trainee-1')).resolves.toEqual({
       isActive: true,

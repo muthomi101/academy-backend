@@ -1,4 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
+import { getConnectionToken } from '@nestjs/mongoose';
 import { HealthService } from './health.service';
 
 describe('HealthService', () => {
@@ -6,7 +8,22 @@ describe('HealthService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [HealthService],
+      providers: [
+        HealthService,
+        {
+          provide: getConnectionToken(),
+          useValue: {
+            readyState: 1,
+            db: {
+              admin: () => ({ ping: jest.fn().mockResolvedValue({ ok: 1 }) }),
+            },
+          },
+        },
+        {
+          provide: ConfigService,
+          useValue: { get: jest.fn() },
+        },
+      ],
     }).compile();
 
     service = module.get<HealthService>(HealthService);
