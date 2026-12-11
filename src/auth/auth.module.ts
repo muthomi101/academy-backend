@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -11,6 +12,8 @@ import type { SignOptions } from 'jsonwebtoken';
 @Module({
   imports: [
     UsersModule,
+    // Rate-limit defaults (applied on the login route via ThrottlerGuard).
+    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 5 }]),
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],
