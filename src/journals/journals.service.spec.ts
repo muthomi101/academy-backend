@@ -1,4 +1,8 @@
-import { NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { JournalsService } from './journals.service';
 import { Model, Types } from 'mongoose';
 import type { JournalDocument } from './schemas/journal.schema';
@@ -6,6 +10,9 @@ import type { JournalDocument } from './schemas/journal.schema';
 type MockJournalModel = jest.Mock & {
   find: jest.Mock;
   findById: jest.Mock;
+  findOneAndUpdate: jest.Mock;
+  aggregate: jest.Mock;
+  countDocuments: jest.Mock;
 };
 
 describe('JournalsService', () => {
@@ -21,6 +28,9 @@ describe('JournalsService', () => {
       })) as unknown as MockJournalModel;
     journalModel.find = jest.fn();
     journalModel.findById = jest.fn();
+    journalModel.findOneAndUpdate = jest.fn();
+    journalModel.aggregate = jest.fn();
+    journalModel.countDocuments = jest.fn();
 
     service = new JournalsService(
       journalModel as unknown as Model<JournalDocument>,
@@ -56,6 +66,7 @@ describe('JournalsService', () => {
     const traineeId = new Types.ObjectId().toString();
     const query = {
       sort: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
       limit: jest.fn().mockReturnThis(),
       exec: jest.fn().mockResolvedValue([{ _id: 'journal-1' }]),
     };
@@ -65,10 +76,65 @@ describe('JournalsService', () => {
       { _id: 'journal-1' },
     ]);
     expect(query.sort).toHaveBeenCalledWith({ date: -1, createdAt: -1 });
+    expect(query.skip).toHaveBeenCalledWith(0);
+    expect(query.limit).toHaveBeenCalledWith(100);
+  });
+
+  it('counts journals for a trainee', async () => {
+    journalModel.countDocuments.mockResolvedValue(7);
+
+    await expect(
+      service.countJournalsForTrainee(new Types.ObjectId().toString()),
+    ).resolves.toBe(7);
+  });
+
+  it('summarizes journals per trainee in one aggregation', async () => {
+    const traineeId = new Types.ObjectId();
+    const lastSubmission = new Date('2026-12-10T00:00:00.000Z');
+    journalModel.aggregate.mockReturnValue({
+      exec: jest
+        .fn()
+        .mockResolvedValue([
+          { _id: traineeId, totalJournals: 3, lastSubmission },
+        ]),
+    });
+
+    const summaries = await service.getJournalSummaries([
+      traineeId.toString(),
+      'invalid-id',
+    ]);
+
+    expect(summaries.get(traineeId.toString())).toEqual({
+      totalJournals: 3,
+      lastSubmission,
+    });
+    expect(summaries.size).toBe(1);
+  });
+
+  it('rejects a journal with an invalid date', async () => {
+    await expect(
+      service.createJournal(new Types.ObjectId().toString(), {
+        title: 'Learning activity',
+        description: 'Completed a NestJS exercise',
+        date: 'not-a-date',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects a future-dated journal in the service', async () => {
+    await expect(
+      service.createJournal(new Types.ObjectId().toString(), {
+        title: 'Learning activity',
+        description: 'Completed a NestJS exercise',
+        date: '2999-01-01',
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('rejects comments on a missing journal', async () => {
-    journalModel.findById.mockResolvedValue(null);
+    journalModel.findOneAndUpdate.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(null),
+    });
 
     await expect(
       service.addComment(
@@ -77,5 +143,26 @@ describe('JournalsService', () => {
         { comment: 'Good progress' },
       ),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('adds a comment atomically with $push', async () => {
+    const updated = { _id: 'journal-1', comments: [{ comment: 'Well done' }] };
+    journalModel.findOneAndUpdate.mockReturnValue({
+      exec: jest.fn().mockResolvedValue(updated),
+    });
+
+    await expect(
+      service.addComment(
+        new Types.ObjectId().toString(),
+        new Types.ObjectId().toString(),
+        { comment: 'Well done' },
+      ),
+    ).resolves.toEqual(updated);
+    const [, update] = journalModel.findOneAndUpdate.mock.calls[0] as [
+      unknown,
+      { $push: { comments: { comment: string } } },
+      unknown,
+    ];
+    expect(update.$push.comments.comment).toBe('Well done');
   });
 });

@@ -5,7 +5,6 @@ import {
   Body,
   UseGuards,
   Req,
-  ForbiddenException,
   Put,
   NotFoundException,
 } from '@nestjs/common';
@@ -15,6 +14,7 @@ import { Roles } from '../auth/roles.decorator';
 import { JournalsService } from '../journals/journals.service';
 import { UsersService } from '../users/users.service';
 import { AddJournalDto } from '../journals/dto/add-journal.dto';
+import { UpdateProfileDto } from '../users/dto/update-profile.dto';
 import type { AuthenticatedRequest } from '../auth/authenticated-request';
 
 @Controller('trainee')
@@ -40,8 +40,11 @@ export class TraineeController {
       throw new NotFoundException('Trainee not found');
     }
 
-    // Get journals
-    const journals = await this.journalsService.getJournalsForTrainee(userId);
+    // Get journals (accurate total independent of the returned page size)
+    const [journals, totalJournals] = await Promise.all([
+      this.journalsService.getJournalsForTrainee(userId),
+      this.journalsService.countJournalsForTrainee(userId),
+    ]);
 
     return {
       trainee: {
@@ -56,7 +59,7 @@ export class TraineeController {
         isActive: trainee.isActive ?? false,
       },
       journalSummary: {
-        totalJournals: journals.length,
+        totalJournals,
         lastSubmission: journals.length ? journals[0].date : null,
         journals,
       },
@@ -71,15 +74,7 @@ export class TraineeController {
     @Req() req: AuthenticatedRequest,
     @Body() body: AddJournalDto,
   ) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const journalDate = new Date(body.date ?? Date.now());
-    journalDate.setHours(0, 0, 0, 0);
-
-    if (journalDate > today) {
-      throw new ForbiddenException('Cannot submit a journal for a future date');
-    }
-
+    // Date validity and future-date rejection live in JournalsService.
     return this.journalsService.createJournal(req.user.userId, body);
   }
 
@@ -89,13 +84,7 @@ export class TraineeController {
   @Put('profile')
   async updateProfile(
     @Req() req: AuthenticatedRequest,
-    @Body()
-    body: {
-      skills?: string[];
-      projects?: string[];
-      institution?: string;
-      admNo?: string;
-    },
+    @Body() body: UpdateProfileDto,
   ) {
     const updated = await this.usersService.updateProfile(
       req.user.userId,

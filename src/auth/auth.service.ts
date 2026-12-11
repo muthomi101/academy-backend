@@ -5,6 +5,11 @@ import * as bcrypt from 'bcrypt';
 import { UsersService } from '../users/users.service';
 import { User } from '../users/schemas/user.schema';
 
+// Valid bcrypt hash (12 rounds) compared against when the account does not
+// exist, so unknown-email logins take the same time as wrong-password ones.
+const DUMMY_PASSWORD_HASH =
+  '$2b$12$gm7L.V4VfLZdfvcIbLSXD.MweOF7i34PZOxzLeNq7Djgh83Xe000a';
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -16,14 +21,13 @@ export class AuthService {
   async validateUser(email: string, password: string): Promise<User> {
     const user = await this.usersService.findByEmail(email);
 
-    if (!user || !user.isActive) {
-      throw new UnauthorizedException(
-        'Invalid credentials or inactive account',
-      );
+    const isMatch = await bcrypt.compare(
+      password,
+      user?.password ?? DUMMY_PASSWORD_HASH,
+    );
+    if (!user || !user.isActive || !isMatch) {
+      throw new UnauthorizedException('Invalid credentials');
     }
-
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) throw new UnauthorizedException('Invalid credentials');
 
     user.lastLogin = new Date();
     await user.save();

@@ -8,6 +8,7 @@ export enum UserRole {
 
 @Schema({
   timestamps: true,
+  versionKey: false,
   toJSON: {
     transform: (_document, returnedObject: Record<string, unknown>) => {
       delete returnedObject.password;
@@ -22,7 +23,7 @@ export enum UserRole {
   },
 })
 export class User extends Document {
-  @Prop({ required: true, trim: true })
+  @Prop({ required: true, trim: true, maxlength: 100 })
   name: string;
 
   @Prop({
@@ -30,26 +31,25 @@ export class User extends Document {
     unique: true,
     lowercase: true,
     trim: true,
-    index: true,
   })
   email: string;
 
   @Prop({ required: true, select: false })
   password: string;
 
-  @Prop({ required: true, enum: Object.values(UserRole), index: true })
+  @Prop({ required: true, enum: Object.values(UserRole) })
   role: UserRole;
 
-  @Prop({ trim: true })
+  @Prop({ trim: true, maxlength: 30 })
   phone?: string;
 
-  @Prop({ trim: true })
+  @Prop({ trim: true, maxlength: 200 })
   institution?: string;
 
-  @Prop({ default: '', trim: true })
+  @Prop({ default: '', trim: true, maxlength: 50 })
   admNo: string;
 
-  @Prop({ default: false, index: true })
+  @Prop({ default: false })
   isActive: boolean;
 
   @Prop({ type: [String], default: [] })
@@ -58,9 +58,10 @@ export class User extends Document {
   @Prop({ type: [String], default: [] })
   projects: string[];
 
-  @Prop()
+  @Prop({ type: Date })
   lastLogin?: Date;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
-UserSchema.index({ role: 1, isActive: 1 });
+// Supports UsersService.getTrainees: filter by role, newest first.
+UserSchema.index({ role: 1, createdAt: -1 });

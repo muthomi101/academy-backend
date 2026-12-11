@@ -5,9 +5,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import * as bcrypt from 'bcrypt';
 import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { User, UserRole } from './schemas/user.schema';
 
 @Injectable()
@@ -65,15 +66,22 @@ export class UsersService {
   }
 
   async findById(id: string): Promise<User | null> {
+    if (!Types.ObjectId.isValid(id)) return null;
     return this.userModel.findById(id).exec();
   }
 
   async getTrainees(
-    page = 1,
-    limit = 50,
-  ): Promise<{ data: User[]; meta: object }> {
-    const safePage = Math.max(1, Number(page) || 1);
-    const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
+    page: number | string = 1,
+    limit: number | string = 50,
+  ): Promise<{
+    data: User[];
+    meta: { page: number; limit: number; total: number; totalPages: number };
+  }> {
+    const safePage = Math.max(1, Math.floor(Number(page)) || 1);
+    const safeLimit = Math.min(
+      100,
+      Math.max(1, Math.floor(Number(limit)) || 50),
+    );
 
     const filter = { role: UserRole.TRAINEE };
     const [data, total] = await Promise.all([
@@ -100,19 +108,25 @@ export class UsersService {
   }
 
   async activateTrainee(traineeId: string): Promise<User> {
-    const trainee = await this.userModel.findOne({
-      _id: traineeId,
-      role: UserRole.TRAINEE,
-    });
+    if (!Types.ObjectId.isValid(traineeId)) {
+      throw new NotFoundException('Trainee not found');
+    }
+
+    const trainee = await this.userModel
+      .findOneAndUpdate(
+        { _id: traineeId, role: UserRole.TRAINEE },
+        { $set: { isActive: true } },
+        { returnDocument: 'after' },
+      )
+      .exec();
 
     if (!trainee) throw new NotFoundException('Trainee not found');
-    trainee.isActive = true;
-    return trainee.save();
+    return trainee;
   }
 
   async updateProfile(
     userId: string,
-    body: Record<string, unknown>,
+    body: UpdateProfileDto,
   ): Promise<User | null> {
     const user = await this.userModel.findById(userId);
     if (!user) throw new NotFoundException('User not found');

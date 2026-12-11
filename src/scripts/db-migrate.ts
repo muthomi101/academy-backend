@@ -12,8 +12,10 @@ import { User } from '../users/schemas/user.schema';
  * schemas (User, Journal, Project) on the database selected by
  * MONGO_PROFILE (see src/config/mongo.config.ts).
  *
- * Additive and idempotent only: existing collections, documents, and
- * indexes are left untouched. Run with: npm run db:migrate
+ * Idempotent: collections are created if absent and indexes are synced
+ * to the schemas (syncIndexes creates missing indexes and drops indexes
+ * no longer declared, so the schema is the source of truth). Documents
+ * are never touched. Run with: npm run db:migrate
  */
 async function migrate(): Promise<void> {
   const app = await NestFactory.createApplicationContext(AppModule, {
@@ -49,7 +51,7 @@ async function migrate(): Promise<void> {
         await model.createCollection();
         console.log(`[DbMigrate] Created collection "${collectionName}"`);
       }
-      await model.createIndexes();
+      await model.syncIndexes();
       const indexes = await model.listIndexes();
       console.log(
         `[DbMigrate] Collection "${collectionName}" ready (indexes: ${indexes

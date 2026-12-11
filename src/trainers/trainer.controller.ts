@@ -36,8 +36,12 @@ export class TrainerController {
   }
 
   @Get('journals/:traineeId')
-  async getTraineeJournals(@Param('traineeId') traineeId: string) {
-    return this.journalsService.getJournalsForTrainee(traineeId);
+  async getTraineeJournals(
+    @Param('traineeId') traineeId: string,
+    @Query('page') page = 1,
+    @Query('limit') limit = 100,
+  ) {
+    return this.journalsService.getJournalsForTrainee(traineeId, page, limit);
   }
 
   @Post('journals/:journalId/comment')
@@ -54,30 +58,26 @@ export class TrainerController {
     const traineesResult = await this.usersService.getTrainees(1, 100);
     const trainees = traineesResult.data;
 
-    return Promise.all(
-      trainees.map(async (trainee) => {
-        const traineeId = trainee._id.toString();
-        const journals =
-          await this.journalsService.getJournalsForTrainee(traineeId);
-
-        return {
-          trainee: {
-            _id: trainee._id,
-            name: trainee.name,
-            email: trainee.email,
-            phone: trainee.phone,
-            institution: trainee.institution,
-            admNo: trainee.admNo,
-            skills: trainee.skills,
-            projects: trainee.projects,
-            isActive: trainee.isActive,
-          },
-          journalSummary: {
-            totalJournals: journals.length,
-            lastSubmission: journals.length ? journals[0].date : null,
-          },
-        };
-      }),
+    const summaries = await this.journalsService.getJournalSummaries(
+      trainees.map((trainee) => trainee._id.toString()),
     );
+
+    return trainees.map((trainee) => ({
+      trainee: {
+        _id: trainee._id,
+        name: trainee.name,
+        email: trainee.email,
+        phone: trainee.phone,
+        institution: trainee.institution,
+        admNo: trainee.admNo,
+        skills: trainee.skills,
+        projects: trainee.projects,
+        isActive: trainee.isActive,
+      },
+      journalSummary: summaries.get(trainee._id.toString()) ?? {
+        totalJournals: 0,
+        lastSubmission: null,
+      },
+    }));
   }
 }
