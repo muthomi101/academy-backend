@@ -165,10 +165,7 @@ export class UsersService {
     return trainee;
   }
 
-  async updateProfile(
-    userId: string,
-    body: UpdateProfileDto,
-  ): Promise<User> {
+  async updateProfile(userId: string, body: UpdateProfileDto): Promise<User> {
     const user = await this.userModel.findById(userId);
     if (!user) throw new NotFoundException('User not found');
 

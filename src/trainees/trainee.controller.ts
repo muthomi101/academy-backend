@@ -86,13 +86,8 @@ export class TraineeController {
     @Req() req: AuthenticatedRequest,
     @Body() body: UpdateProfileDto,
   ) {
-    const updated = await this.usersService.updateProfile(
-      req.user.userId,
-      body,
-    );
-    if (!updated) {
-      throw new NotFoundException('Trainee not found');
-    }
-    return updated;
+    // UsersService.updateProfile throws NotFoundException when the
+    // trainee does not exist, so no null check is needed here.
+    return this.usersService.updateProfile(req.user.userId, body);
   }
 }
