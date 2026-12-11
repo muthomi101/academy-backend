@@ -15,6 +15,7 @@ import { Roles } from '../auth/roles.decorator';
 import { JournalsService } from '../journals/journals.service';
 import { UsersService } from '../users/users.service';
 import { AddJournalDto } from '../journals/dto/add-journal.dto';
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 
 @Controller('trainee')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -66,10 +67,13 @@ export class TraineeController {
    * Add a new journal
    */
   @Post('journal')
-  async addJournal(@Req() req: any, @Body() body: AddJournalDto) {
+  async addJournal(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: AddJournalDto,
+  ) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const journalDate = new Date(body.date);
+    const journalDate = new Date(body.date ?? Date.now());
     journalDate.setHours(0, 0, 0, 0);
 
     if (journalDate > today) {

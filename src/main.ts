@@ -1,3 +1,7 @@
+import { Logger, ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
@@ -19,9 +23,7 @@ async function bootstrap() {
     .filter(Boolean);
 
   app.enableCors({
-    origin: allowedOrigins.length
-      ? allowedOrigins
-      : ['http://localhost:5173'],
+    origin: allowedOrigins.length ? allowedOrigins : ['http://localhost:5173'],
     credentials: true,
   });
 
@@ -32,4 +34,4 @@ async function bootstrap() {
   Logger.log(`Server listening on port ${port}`);
 }
 
-bootstrap();
+void bootstrap();
