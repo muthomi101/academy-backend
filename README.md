@@ -140,6 +140,12 @@ npm run start:prod
 | `MONGO_URI_PROD` | Yes when `MONGO_PROFILE=prod` | — | Atlas (production) connection string |
 | `MONGO_URI` | Yes when `MONGO_PROFILE` is unset | — | Legacy fallback connection string |
 | `JWT_SECRET` | Yes for secure deployment | — | Secret for signing and validating JWTs |
+| `JWT_EXPIRES_IN` | No | `1d` | Access token lifetime (e.g. `15m`, `1d`) |
+| `JWT_ISSUER` | No | `alcodist-academy` | Token `iss` claim, verified on every request |
+| `JWT_AUDIENCE` | No | `alcodist-academy-api` | Token `aud` claim, verified on every request |
+| `CORS_ORIGINS` | No | `http://localhost:5173` | Comma-separated allowed CORS origins |
+| `API_PREFIX` | No | `api` | Global route prefix |
+| `NODE_ENV` | No | `development` | Reported by the health endpoint |
 | `PORT` | No | `3000` | HTTP port |
 
 Example local `.env`:
