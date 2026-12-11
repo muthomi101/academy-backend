@@ -8,21 +8,23 @@ import {
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 
+const trimString = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' ? value.trim() : value;
+
+const trimLowercaseString = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' ? value.trim().toLowerCase() : value;
+
 export class CreateUserDto {
   @IsString()
   @IsNotEmpty()
   @MinLength(2)
   @MaxLength(100)
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(trimString)
   name: string;
 
   @IsEmail()
   @MaxLength(254)
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim().toLowerCase() : value,
-  )
+  @Transform(trimLowercaseString)
   email: string;
 
   @IsString()
@@ -33,24 +35,18 @@ export class CreateUserDto {
   @IsOptional()
   @IsString()
   @MaxLength(30)
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(trimString)
   phone?: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(200)
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(trimString)
   institution?: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(50)
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(trimString)
   admNo?: string;
 }
