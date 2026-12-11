@@ -1,6 +1,7 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
+import { describeMongoUri, resolveMongoUri } from './config/mongo.config';
 import { UsersModule } from './users/users.module';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
@@ -19,8 +20,10 @@ import { JournalsModule } from './journals/journals.module';
       imports: [ConfigModule],
       inject: [],
       useFactory: () => {
-        const uri = process.env.MONGO_URI;
-        if (!uri) throw new Error('MONGO_URI is required');
+        const uri = resolveMongoUri(process.env);
+        new Logger('MongoDB').log(
+          `Connecting to ${describeMongoUri(uri)} (MONGO_PROFILE=${process.env.MONGO_PROFILE?.trim().toLowerCase() || 'legacy MONGO_URI'})`,
+        );
 
         return {
           uri,

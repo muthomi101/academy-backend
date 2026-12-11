@@ -135,19 +135,26 @@ npm run start:prod
 
 | Variable | Required | Default | Description |
 |---|---:|---|---|
-| `MONGO_URI` | Yes | — | MongoDB connection string |
+| `MONGO_PROFILE` | No | `local` if set in `.env` | Database switch: `local` (Docker) or `prod` (Atlas) |
+| `MONGO_URI_LOCAL` | Yes when `MONGO_PROFILE=local` | — | Local MongoDB connection string |
+| `MONGO_URI_PROD` | Yes when `MONGO_PROFILE=prod` | — | Atlas (production) connection string |
+| `MONGO_URI` | Yes when `MONGO_PROFILE` is unset | — | Legacy fallback connection string |
 | `JWT_SECRET` | Yes for secure deployment | — | Secret for signing and validating JWTs |
 | `PORT` | No | `3000` | HTTP port |
 
 Example local `.env`:
 
 ```dotenv
-MONGO_URI=mongodb://127.0.0.1:27017/alcodist-academy
+MONGO_PROFILE=local
+MONGO_URI_LOCAL=mongodb://127.0.0.1:27017/academy-backend
+MONGO_URI_PROD=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/<database>
 JWT_SECRET=replace-with-a-long-random-secret
 PORT=3000
 ```
 
-The application exits when `MONGO_URI` is missing or the database connection fails. Configure a strong `JWT_SECRET` in every environment. Do not use real credentials in committed files.
+Start the local database with Docker (`docker compose up -d mongo`), then run the app. To switch to Atlas (production) either set `MONGO_PROFILE=prod` in `.env`, or override it for a single run without editing files: `MONGO_PROFILE=prod npm run start:dev`. The OpenCode MongoDB MCP server reads the same `MONGO_PROFILE` switch from the project `.env`.
+
+The application exits when no MongoDB URI can be resolved for the active profile or the database connection fails. Configure a strong `JWT_SECRET` in every environment. Do not use real credentials in committed files.
 
 ## API Overview
 
