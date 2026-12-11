@@ -17,7 +17,7 @@ This backend is the production-oriented API behind that experience. It supports 
 
 ## Product workflow
 
-1. A trainee or trainer registers and signs in.
+1. A trainee registers and signs in. Trainer accounts are seeded or bootstrapped (see [Seed sample data](#seed-sample-data-optional) and [Deployment Notes](#deployment-notes)) — public registration always creates a trainee.
 2. A trainer oversees trainee accounts and can activate trainees.
 3. Trainees record their learning progress in dated journals.
 4. Trainers review trainee journals, see progress summaries, and add comments.
@@ -29,10 +29,12 @@ The broader product direction is to let trainers assign learning tasks and let t
 ### Authentication and roles
 
 - Email/password authentication with bcrypt password hashing
-- JWT bearer tokens with one-day expiration
+- JWT bearer tokens (default one-day expiration, configurable via `JWT_EXPIRES_IN`)
 - Separate trainee and trainer roles
 - JWT authentication and role-based guards
 - Inactive users are prevented from logging in
+- Password reset verified by email + phone, with lockout after repeated failures
+- Per-IP rate limiting on the auth endpoints
 
 ### Trainee activity
 
@@ -55,6 +57,7 @@ The broader product direction is to let trainers assign learning tasks and let t
 - DTO validation with a global validation pipe
 - Startup checks for MongoDB connectivity
 - Health module and Jest testing setup
+- Dockerized deployment with health-gated startup, interactive Scalar/OpenAPI reference, and GitHub Actions CI
 
 ## Technology Stack
 
@@ -67,9 +70,12 @@ The broader product direction is to let trainers assign learning tasks and let t
 | ODM | Mongoose 9 |
 | Authentication | Passport, Passport JWT, JWT |
 | Password hashing | bcrypt |
+| Security | Helmet headers, `@nestjs/throttler` rate limiting |
 | Validation | class-validator, class-transformer |
-| Configuration | @nestjs/config |
-| Testing | Jest, ts-jest, Supertest |
+| Configuration | @nestjs/config (profile-based MongoDB switch) |
+| API documentation | OpenAPI via `@nestjs/swagger`, Scalar reference UI |
+| Containerization | Docker, Docker Compose (app + MongoDB, health-gated) |
+| Testing / CI | Jest, ts-jest, Supertest, GitHub Actions |
 
 ## Architecture
 
@@ -77,13 +83,16 @@ The broader product direction is to let trainers assign learning tasks and let t
 src/
 ├── main.ts                 # Bootstrap, validation, CORS, and database startup
 ├── app.module.ts           # Root module and feature registration
-├── auth/                   # Login, JWT strategy, and role guards
+├── config/                 # MongoDB profile switch, OpenAPI/Scalar setup
+├── common/                 # Shared DTOs (e.g. API error response)
+├── auth/                   # Login, password reset, JWT strategy, and role guards
 ├── users/                  # User persistence, registration, and profiles
 ├── trainees/               # Trainee dashboard, profile, and journal routes
 ├── trainers/               # Trainer oversight and journal review routes
 ├── journals/               # Journal service, DTOs, and schemas
 ├── projects/               # Project schemas
-└── health/                 # Health endpoint and tests
+├── scripts/                # Database migration, seeding, and trainer bootstrap
+└── health/                 # Health endpoints and tests
 ```
 
 ### Request lifecycle
@@ -104,25 +113,33 @@ DTO validation ──► Feature service ──► Mongoose ──► MongoDB
 
 ### Prerequisites
 
-- Node.js 22 or later
-- npm
-- MongoDB (local or hosted)
+- Node.js 22 or later and npm
+- Git
+- Docker with Compose — recommended for running MongoDB locally (or any MongoDB 7 reachable at `MONGO_URI_LOCAL`)
 
-### Install
+### Quick start (local development)
+
+App runs on your host with hot reload; only MongoDB runs in Docker — the pragmatic day-to-day setup:
 
 ```bash
 git clone https://github.com/muthomi101/academy-backend.git
 cd academy-backend
-npm install
-```
-
-Create a `.env` file in the project root (see [Configuration](#configuration)), then start the development server:
-
-```bash
+npm ci                     # reproducible install from the lockfile (or: npm install)
+cp .env.example .env       # local profile + placeholder JWT secret are fine for dev
+docker compose up -d mongo # database only
 npm run start:dev
 ```
 
-By default, the application listens on `http://localhost:3000`.
+The application listens on `http://localhost:3000`. Open the interactive API reference at `http://localhost:3000/api/reference` to try the endpoints.
+
+### Full Docker stack (production-like)
+
+```bash
+cp .env.example .env   # set a strong JWT_SECRET — Compose requires it
+docker compose up --build
+```
+
+The backend starts only after MongoDB reports healthy, and serves the same production build as `npm run start:prod`. Scalar docs stay off in production; opt in locally with `API_DOCS_ENABLED=true docker compose up -d backend`. Stop everything with `docker compose down` (the data volume is kept).
 
 ### Seed sample data (optional)
 
@@ -144,11 +161,11 @@ npm run start:prod
 
 | Variable | Required | Default | Description |
 |---|---:|---|---|
-| `MONGO_PROFILE` | No | `local` if set in `.env` | Database switch: `local` (Docker) or `prod` (Atlas) |
+| `MONGO_PROFILE` | No | unset (falls back to `MONGO_URI`) | Database switch: `local` (Docker) or `prod` (Atlas). `.env.example` sets `local` |
 | `MONGO_URI_LOCAL` | Yes when `MONGO_PROFILE=local` | — | Local MongoDB connection string |
 | `MONGO_URI_PROD` | Yes when `MONGO_PROFILE=prod` | — | Atlas (production) connection string |
 | `MONGO_URI` | Yes when `MONGO_PROFILE` is unset | — | Legacy fallback connection string |
-| `JWT_SECRET` | Yes for secure deployment | — | Secret for signing and validating JWTs |
+| `JWT_SECRET` | Yes | — | Required — the app refuses to start without it. In production it must be at least 32 characters and not the example placeholder |
 | `JWT_EXPIRES_IN` | No | `1d` | Access token lifetime (e.g. `15m`, `1d`) |
 | `JWT_ISSUER` | No | `alcodist-academy` | Token `iss` claim, verified on every request |
 | `JWT_AUDIENCE` | No | `alcodist-academy-api` | Token `aud` claim, verified on every request |
@@ -158,6 +175,7 @@ npm run start:prod
 | `PORT` | No | `3000` | HTTP port |
 | `TRUST_PROXY` | No | unset | Set (e.g. `1`) only behind a trusted reverse proxy, so rate limiting sees real client IPs |
 | `API_DOCS_ENABLED` | No | `true` outside production, `false` in production | Serve the Scalar API reference (`/<API_PREFIX>/reference`) and OpenAPI JSON (`/<API_PREFIX>/openapi.json`) |
+| `TRAINER_NAME`, `TRAINER_EMAIL`, `TRAINER_PASSWORD` | Only for `db:create-trainer` | — | First-trainer bootstrap details (see [Deployment Notes](#deployment-notes)) |
 
 Example local `.env`:
 
@@ -169,7 +187,7 @@ JWT_SECRET=replace-with-a-long-random-secret
 PORT=3000
 ```
 
-Start the local database with Docker (`docker compose up -d mongo`), then run the app. To switch to Atlas (production) either set `MONGO_PROFILE=prod` in `.env`, or override it for a single run without editing files: `MONGO_PROFILE=prod npm run start:dev`. The OpenCode MongoDB MCP server reads the same `MONGO_PROFILE` switch from the project `.env`.
+Start the local database with Docker (`docker compose up -d mongo`), then run the app. To switch to Atlas (production) either set `MONGO_PROFILE=prod` in `.env`, or override it for a single run without editing files: `MONGO_PROFILE=prod npm run start:dev`.
 
 The application exits when no MongoDB URI can be resolved for the active profile or the database connection fails. Configure a strong `JWT_SECRET` in every environment. Do not use real credentials in committed files.
 
@@ -223,28 +241,43 @@ Base path: `/trainer` — requires the trainer role.
 
 | Method | Route | Purpose |
 |---|---|---|
-| `GET` | `/health` | Check application health |
+| `GET` | `/health/live` | Liveness — process up, no database check |
+| `GET` | `/health` | Readiness — checks MongoDB connectivity (503 when down) |
 
 The routes above reflect the current controller implementation. Task assignment and task-submission routes are not listed because they are not currently exposed by the API.
 
 ## Development Commands
 
 ```bash
-npm run start:dev  # Start with watch mode
-npm run build      # Compile the application
-npm run format     # Format source and test files
-npm run lint       # Lint and automatically fix TypeScript files
-npm test           # Run unit tests
-npm run test:cov   # Run tests with coverage
-npm run test:e2e   # Run end-to-end tests
+# App (host)
+npm run start:dev        # Start with watch mode
+npm run build            # Compile the application
+npm run start:prod       # Run the production build (after npm run build)
+npm run format           # Format source and test files
+npm run lint             # Lint and automatically fix TypeScript files
+npm test                 # Run unit tests
+npm run test:watch       # Unit tests in watch mode
+npm run test:cov         # Run tests with coverage
+npm run test:e2e         # Run end-to-end tests (needs MongoDB on 127.0.0.1:27017)
+
+# Docker
+docker compose up -d mongo   # Database only (for host-based development)
+docker compose up --build    # Full stack: MongoDB + backend
+docker compose down          # Stop containers (data volume is kept)
+
+# Database scripts (local profile unless noted)
+npm run db:migrate           # Sync indexes to the schemas
+npm run db:seed              # Seed sample accounts/data (see seed-accounts.txt)
+npm run db:create-trainer    # Bootstrap the first trainer (TRAINER_* env vars)
 ```
 
 ## Security Notes
 
-- Passwords are hashed with bcrypt before persistence.
-- JWTs are sent using the Authorization Bearer scheme and expire after one day.
+- Passwords are hashed with bcrypt before persistence; password reset revokes outstanding tokens.
+- JWTs are sent using the Authorization Bearer scheme, expire after the configured lifetime (default one day), and are verified for issuer and audience. Password-reset requests are rate-limited with account lockout after repeated failures.
 - JWT and role guards protect trainee and trainer route groups.
-- The global `ValidationPipe` uses `whitelist: true` to remove undeclared DTO properties.
+- The global `ValidationPipe` whitelists DTO fields and rejects undeclared ones (`forbidNonWhitelisted`), so unknown request fields fail validation instead of being silently dropped.
+- Auth endpoints are rate-limited per IP, and responses carry standard security headers (Helmet).
 - The application validates database availability before listening for requests.
 
 For deployment, use strong managed secrets, HTTPS, restrictive CORS origins, database backups, rate limiting, monitoring, and a reviewed account recovery process. Do not treat this README as a substitute for a deployment-specific security review.
@@ -262,7 +295,6 @@ For deployment, use strong managed secrets, HTTPS, restrictive CORS origins, dat
 - Allow trainees to view assigned tasks and submit task completions.
 - Link activity and submissions to assigned tasks for clearer progress tracking.
 - Expand automated coverage for authentication and role-protected workflows.
-- Add API contract documentation and deployment health/readiness guidance.
 
 ## Contributing
 
@@ -279,6 +311,7 @@ Contributions that improve the learning workflow, reliability, security, and mai
 npm run format
 npm run lint
 npm test
+npm run test:e2e
 npm run build
 ```
 
