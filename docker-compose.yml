@@ -34,6 +34,9 @@ services:
       MONGO_PROFILE: local
       MONGO_URI_LOCAL: mongodb://mongo:27017/academy-backend
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required in .env}
+      # Scalar docs stay off in production by default. Opt in locally with:
+      #   API_DOCS_ENABLED=true docker compose up -d backend
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-}
     ports:
       - '127.0.0.1:3000:3000'
     healthcheck:

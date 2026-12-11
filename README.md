@@ -172,7 +172,7 @@ Start the app (`npm run start:dev`) and open **http://localhost:3000/api/referen
 
 Typical testing flow: `POST /api/users/register` → a trainer activates the trainee (`POST /api/trainer/activate/:traineeId`) → `POST /api/auth/login` returns a Bearer token → click **Authorize** in Scalar, paste the token, and protected endpoints (including their cURL snippets) send it automatically.
 
-Docs are enabled by default outside production; set `API_DOCS_ENABLED=true` to serve them in production too.
+Docs are enabled by default outside production; set `API_DOCS_ENABLED=true` to serve them in production too. With Docker Compose the backend runs with `NODE_ENV=production` and docs off — opt in locally with `API_DOCS_ENABLED=true docker compose up -d backend`, then open `http://localhost:3000/api/reference`.
 
 Authenticated endpoints expect:
 
