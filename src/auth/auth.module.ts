@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { UsersModule } from '../users/users.module';
 import { JwtStrategy } from './jwt.strategy';
+import type { SignOptions } from 'jsonwebtoken';
 
 @Module({
   imports: [
@@ -21,9 +22,11 @@ import { JwtStrategy } from './jwt.strategy';
         return {
           secret,
           signOptions: {
-            expiresIn: (config.get<string>('JWT_EXPIRES_IN') || '1d') as any,
+            expiresIn: (config.get<string>('JWT_EXPIRES_IN') ||
+              '1d') as NonNullable<SignOptions['expiresIn']>,
             issuer: config.get<string>('JWT_ISSUER') || 'alcodist-academy',
-            audience: config.get<string>('JWT_AUDIENCE') || 'alcodist-academy-api',
+            audience:
+              config.get<string>('JWT_AUDIENCE') || 'alcodist-academy-api',
           },
         };
       },
