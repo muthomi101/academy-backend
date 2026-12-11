@@ -148,6 +148,7 @@ npm run start:prod
 | `NODE_ENV` | No | `development` | Reported by the health endpoint |
 | `PORT` | No | `3000` | HTTP port |
 | `TRUST_PROXY` | No | unset | Set (e.g. `1`) only behind a trusted reverse proxy, so rate limiting sees real client IPs |
+| `API_DOCS_ENABLED` | No | `true` outside production, `false` in production | Serve the Scalar API reference (`/<API_PREFIX>/reference`) and OpenAPI JSON (`/<API_PREFIX>/openapi.json`) |
 
 Example local `.env`:
 
@@ -164,6 +165,14 @@ Start the local database with Docker (`docker compose up -d mongo`), then run th
 The application exits when no MongoDB URI can be resolved for the active profile or the database connection fails. Configure a strong `JWT_SECRET` in every environment. Do not use real credentials in committed files.
 
 ## API Overview
+
+### Interactive API reference (Scalar)
+
+Start the app (`npm run start:dev`) and open **http://localhost:3000/api/reference** — every endpoint below is documented there with request/response schemas, examples, errors, and a copyable cURL snippet per operation, and can be sent directly from the page ("Try it"). The machine-readable OpenAPI document is served at `http://localhost:3000/api/openapi.json`.
+
+Typical testing flow: `POST /api/users/register` → a trainer activates the trainee (`POST /api/trainer/activate/:traineeId`) → `POST /api/auth/login` returns a Bearer token → click **Authorize** in Scalar, paste the token, and protected endpoints (including their cURL snippets) send it automatically.
+
+Docs are enabled by default outside production; set `API_DOCS_ENABLED=true` to serve them in production too.
 
 Authenticated endpoints expect:
 

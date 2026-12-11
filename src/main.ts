@@ -3,9 +3,17 @@ import { NestFactory } from '@nestjs/core';
 import helmet from 'helmet';
 import type { Application } from 'express';
 import { AppModule } from './app.module';
+import { setupApiDocs } from './config/openapi.config';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+
+  app.setGlobalPrefix(process.env.API_PREFIX || 'api');
+
+  // Mount the Scalar reference before helmet: its page loads the Scalar
+  // client from a CDN, which the API's strict CSP would otherwise block.
+  // The API routes themselves still get helmet's defaults.
+  setupApiDocs(app);
 
   app.use(helmet());
 
@@ -19,8 +27,6 @@ async function bootstrap() {
       .getInstance() as unknown as Application;
     instance.set('trust proxy', trustProxy === 'true' ? true : trustProxy);
   }
-
-  app.setGlobalPrefix(process.env.API_PREFIX || 'api');
 
   app.useGlobalPipes(
     new ValidationPipe({

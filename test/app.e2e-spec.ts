@@ -6,6 +6,22 @@ import type { Server } from 'net';
 import * as bcrypt from 'bcrypt';
 import type { Model } from 'mongoose';
 import { AppModule } from './../src/app.module';
+import { setupApiDocs } from './../src/config/openapi.config';
+import type { Request, Response } from 'express';
+
+// Jest's CJS runtime cannot load @scalar/client-side-rendering (pure ESM),
+// which @scalar/nestjs-api-reference requires. Stub the renderer in tests;
+// the real Scalar page is covered by manual/terminal verification.
+jest.mock('@scalar/nestjs-api-reference', () => ({
+  apiReference:
+    (options: { pageTitle?: string }) => (_req: Request, res: Response) => {
+      res
+        .status(200)
+        .send(
+          `<html><head><title>${options.pageTitle ?? 'API Reference'}</title></head></html>`,
+        );
+    },
+}));
 import { User, UserRole } from './../src/users/schemas/user.schema';
 
 const TRAINEE_EMAIL = 'e2e-trainee@example.com';
@@ -29,6 +45,7 @@ describe('Alcodist Academy API (e2e)', () => {
 
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('api');
+    setupApiDocs(app);
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -226,5 +243,45 @@ describe('Alcodist Academy API (e2e)', () => {
       .post('/api/auth/login')
       .send({ email: TRAINEE_EMAIL, password: E2E_PASSWORD })
       .expect(401);
+  });
+
+  it('serves an OpenAPI document covering every endpoint', async () => {
+    const response = await request(app.getHttpServer() as Server)
+      .get('/api/openapi.json')
+      .expect(200);
+
+    const document = response.body as {
+      paths: Record<string, Record<string, unknown>>;
+      components: {
+        securitySchemes: Record<string, { type: string; scheme: string }>;
+      };
+      tags: { name: string }[];
+    };
+
+    const operations = Object.values(document.paths).reduce(
+      (count, path) => count + Object.keys(path).length,
+      0,
+    );
+    expect(operations).toBe(13);
+    expect(document.paths['/api/auth/login']).toBeDefined();
+    expect(
+      document.paths['/api/trainer/journals/{journalId}/comment'],
+    ).toBeDefined();
+    expect(document.components.securitySchemes['bearerAuth']).toMatchObject({
+      type: 'http',
+      scheme: 'bearer',
+    });
+    expect(document.tags.map((tag) => tag.name)).toEqual(
+      expect.arrayContaining(['Auth', 'Trainee', 'Trainer', 'Health']),
+    );
+  });
+
+  it('serves the Scalar API reference page', async () => {
+    const response = await request(app.getHttpServer() as Server)
+      .get('/api/reference')
+      .expect(200);
+
+    expect(response.headers['content-type']).toContain('text/html');
+    expect(response.text).toContain('Alcodist Academy API Reference');
   });
 });

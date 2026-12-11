@@ -14,9 +14,31 @@ import { Roles } from '../auth/roles.decorator';
 import { JournalsService } from '../journals/journals.service';
 import { UsersService } from '../users/users.service';
 import { AddJournalDto } from '../journals/dto/add-journal.dto';
+import { JournalResponseDto } from '../journals/dto/journal-response.dto';
 import { UpdateProfileDto } from '../users/dto/update-profile.dto';
+import { UserResponseDto } from '../users/dto/user-response.dto';
+import { TraineeDashboardResponseDto } from './dto/trainee-dashboard-response.dto';
+import { ApiErrorResponseDto } from '../common/dto/api-error-response.dto';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { AuthenticatedRequest } from '../auth/authenticated-request';
 
+@ApiTags('Trainee')
+@ApiBearerAuth('bearerAuth')
+@ApiResponse({
+  status: 401,
+  type: ApiErrorResponseDto,
+  description: 'Unauthorized — missing or invalid access token',
+})
+@ApiResponse({
+  status: 403,
+  type: ApiErrorResponseDto,
+  description: 'Forbidden — requires the trainee role',
+})
 @Controller('trainee')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('trainee')
@@ -30,6 +52,17 @@ export class TraineeController {
    * Trainee Dashboard
    * Returns user profile + journal summary
    */
+  @ApiOperation({
+    summary: 'Get my dashboard',
+    description:
+      'Returns the authenticated trainee profile plus a journal summary (total count, last submission date, and the most recent journals).',
+  })
+  @ApiResponse({ status: 200, type: TraineeDashboardResponseDto })
+  @ApiResponse({
+    status: 404,
+    type: ApiErrorResponseDto,
+    description: 'Trainee not found',
+  })
   @Get('dashboard')
   async getDashboard(@Req() req: AuthenticatedRequest) {
     const userId = req.user.userId;
@@ -69,6 +102,22 @@ export class TraineeController {
   /**
    * Add a new journal
    */
+  @ApiOperation({
+    summary: 'Submit a journal entry',
+    description:
+      '`date` is optional (defaults to now). Future dates are rejected with 403; calendar days are compared in the Africa/Nairobi timezone.',
+  })
+  @ApiResponse({ status: 201, type: JournalResponseDto })
+  @ApiResponse({
+    status: 400,
+    type: ApiErrorResponseDto,
+    description: 'Validation failed, or invalid date',
+  })
+  @ApiResponse({
+    status: 403,
+    type: ApiErrorResponseDto,
+    description: 'Cannot submit a journal for a future date',
+  })
   @Post('journal')
   async addJournal(
     @Req() req: AuthenticatedRequest,
@@ -81,6 +130,22 @@ export class TraineeController {
   /**
    * Update trainee profile (skills, projects, institution)
    */
+  @ApiOperation({
+    summary: 'Update my profile',
+    description:
+      'Partial update: send only the fields to change (phone, institution, admNo, skills, projects). At least one permitted field is required.',
+  })
+  @ApiResponse({ status: 200, type: UserResponseDto })
+  @ApiResponse({
+    status: 400,
+    type: ApiErrorResponseDto,
+    description: 'Validation failed, or no permitted profile fields supplied',
+  })
+  @ApiResponse({
+    status: 404,
+    type: ApiErrorResponseDto,
+    description: 'User not found',
+  })
   @Put('profile')
   async updateProfile(
     @Req() req: AuthenticatedRequest,
