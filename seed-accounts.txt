@@ -1,0 +1,15 @@
+Seed accounts for local development
+====================================
+Run `npm run db:seed` (local MongoDB only - the script refuses MONGO_PROFILE=prod),
+then log in via POST /api/auth/login, e.g. from the Scalar reference at /api/reference.
+
+SAMPLE accounts only - do not reuse these passwords on any real account.
+Every seeded account shares this sample password (see src/scripts/db-seed.ts).
+
+Trainer
+email: david.otieno@alcodist.academy
+password: Password123!
+
+Trainee
+email: brian.kamau@alcodist.academy
+password: Password123!

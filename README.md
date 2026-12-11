@@ -124,6 +124,15 @@ npm run start:dev
 
 By default, the application listens on `http://localhost:3000`.
 
+### Seed sample data (optional)
+
+```bash
+docker compose up -d mongo   # local MongoDB, if not already running
+npm run db:seed
+```
+
+Then log in with the sample trainer/trainee accounts listed in [`seed-accounts.txt`](seed-accounts.txt) — via `POST /api/auth/login` or the Scalar reference's **Authorize** button — to try the endpoints right away. These are sample credentials for localhost only; never reuse them on real accounts (the seed script also refuses to run against production).
+
 ### Production build
 
 ```bash
