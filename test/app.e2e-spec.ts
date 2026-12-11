@@ -1,11 +1,21 @@
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { getModelToken } from '@nestjs/mongoose';
 import request from 'supertest';
 import type { Server } from 'net';
+import * as bcrypt from 'bcrypt';
+import type { Model } from 'mongoose';
 import { AppModule } from './../src/app.module';
+import { User, UserRole } from './../src/users/schemas/user.schema';
+
+const TRAINEE_EMAIL = 'e2e-trainee@example.com';
+const TRAINER_EMAIL = 'e2e-trainer@example.com';
+const E2E_PASSWORD = 'e2e-password-123';
 
 describe('Alcodist Academy API (e2e)', () => {
   let app: INestApplication;
+  let traineeId: string;
+  let journalId: string;
 
   beforeAll(async () => {
     process.env.JWT_SECRET = 'test-secret-at-least-32-characters-long';
@@ -27,6 +37,38 @@ describe('Alcodist Academy API (e2e)', () => {
       }),
     );
     await app.init();
+
+    // Seed active accounts directly (registration creates inactive
+    // trainees, and trainer activation needs an already-active trainer).
+    const userModel = app.get<Model<User>>(getModelToken(User.name));
+    const hashedPassword = await bcrypt.hash(E2E_PASSWORD, 12);
+    const seedUser = async (name: string, email: string, role: UserRole) => {
+      await userModel.updateOne(
+        { email },
+        {
+          $set: {
+            name,
+            email,
+            password: hashedPassword,
+            role,
+            isActive: true,
+            phone: '',
+            institution: '',
+            admNo: '',
+            skills: [],
+            projects: [],
+          },
+        },
+        { upsert: true },
+      );
+    };
+    await seedUser('E2E Trainee', TRAINEE_EMAIL, UserRole.TRAINEE);
+    await seedUser('E2E Trainer', TRAINER_EMAIL, UserRole.TRAINER);
+    const traineeDoc = await userModel
+      .findOne({ email: TRAINEE_EMAIL })
+      .select('_id')
+      .lean();
+    traineeId = String(traineeDoc?._id);
   });
 
   afterAll(async () => {
@@ -63,5 +105,105 @@ describe('Alcodist Academy API (e2e)', () => {
       '/api/health',
     );
     expect([200, 503]).toContain(response.status);
+  });
+
+  it('trainee logs in, views the dashboard, and submits a journal', async () => {
+    const login = await request(app.getHttpServer() as Server)
+      .post('/api/auth/login')
+      .send({ email: TRAINEE_EMAIL, password: E2E_PASSWORD })
+      .expect(201);
+    const { accessToken } = login.body as unknown as {
+      accessToken: string;
+    };
+    expect(accessToken).toBeDefined();
+
+    const auth = `Bearer ${accessToken}`;
+    const dashboard = await request(app.getHttpServer() as Server)
+      .get('/api/trainee/dashboard')
+      .set('Authorization', auth)
+      .expect(200);
+    const dashboardBody = dashboard.body as unknown as {
+      trainee: { email: string };
+      journalSummary: { totalJournals: number; journals: { title: string }[] };
+    };
+    expect(dashboardBody.trainee.email).toBe(TRAINEE_EMAIL);
+
+    const journalTitle = `E2E journal ${Date.now()}`;
+    const yesterday = new Date(Date.now() - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const created = await request(app.getHttpServer() as Server)
+      .post('/api/trainee/journal')
+      .set('Authorization', auth)
+      .send({
+        title: journalTitle,
+        description: 'Submitted from the e2e happy-path test.',
+        date: yesterday,
+      })
+      .expect(201);
+    journalId = (created.body as unknown as { _id: string })._id;
+    expect(journalId).toBeDefined();
+
+    const after = await request(app.getHttpServer() as Server)
+      .get('/api/trainee/dashboard')
+      .set('Authorization', auth)
+      .expect(200);
+    const afterBody = after.body as unknown as {
+      journalSummary: { totalJournals: number; journals: { title: string }[] };
+    };
+    expect(afterBody.journalSummary.totalJournals).toBeGreaterThanOrEqual(1);
+    expect(
+      afterBody.journalSummary.journals.map((journal) => journal.title),
+    ).toContain(journalTitle);
+  });
+
+  it('trainee updates their profile', async () => {
+    const login = await request(app.getHttpServer() as Server)
+      .post('/api/auth/login')
+      .send({ email: TRAINEE_EMAIL, password: E2E_PASSWORD })
+      .expect(201);
+    const { accessToken } = login.body as unknown as {
+      accessToken: string;
+    };
+
+    const updated = await request(app.getHttpServer() as Server)
+      .put('/api/trainee/profile')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ phone: '+254700000000' })
+      .expect(200);
+    expect((updated.body as unknown as { phone: string }).phone).toBe(
+      '+254700000000',
+    );
+  });
+
+  it('trainer lists the trainee journals and adds a comment', async () => {
+    const login = await request(app.getHttpServer() as Server)
+      .post('/api/auth/login')
+      .send({ email: TRAINER_EMAIL, password: E2E_PASSWORD })
+      .expect(201);
+    const { accessToken } = login.body as unknown as {
+      accessToken: string;
+    };
+    const auth = `Bearer ${accessToken}`;
+
+    const journals = await request(app.getHttpServer() as Server)
+      .get(`/api/trainer/journals/${traineeId}`)
+      .set('Authorization', auth)
+      .expect(200);
+    const journalList = journals.body as unknown as { _id: string }[];
+    expect(journalList.map((journal) => journal._id)).toContain(journalId);
+
+    const commentText = `E2E comment ${Date.now()}`;
+    const commented = await request(app.getHttpServer() as Server)
+      .post(`/api/trainer/journals/${journalId}/comment`)
+      .set('Authorization', auth)
+      .send({ comment: commentText })
+      .expect(201);
+    const comments = (
+      commented.body as unknown as {
+        comments: { comment: string }[];
+      }
+    ).comments;
+    expect(comments.map((comment) => comment.comment)).toContain(commentText);
   });
 });
