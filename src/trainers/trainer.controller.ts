@@ -1,5 +1,4 @@
 import {
-  ForbiddenException,
   Get,
   Param,
   Query,
@@ -15,6 +14,7 @@ import { Roles } from '../auth/roles.decorator';
 import { JournalsService } from '../journals/journals.service';
 import { UsersService } from '../users/users.service';
 import { AddCommentDto } from '../journals/dto/add-comment.dto';
+import type { AuthenticatedRequest } from '../auth/authenticated-request';
 
 @Controller('trainer')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -26,10 +26,7 @@ export class TrainerController {
   ) {}
 
   @Get('trainees')
-  async getAllTrainees(
-    @Query('page') page = 1,
-    @Query('limit') limit = 50,
-  ) {
+  async getAllTrainees(@Query('page') page = 1, @Query('limit') limit = 50) {
     return this.usersService.getTrainees(page, limit);
   }
 
@@ -47,7 +44,7 @@ export class TrainerController {
   async addComment(
     @Param('journalId') journalId: string,
     @Body() body: AddCommentDto,
-    @Req() req: { user: { userId: string } },
+    @Req() req: AuthenticatedRequest,
   ) {
     return this.journalsService.addComment(journalId, req.user.userId, body);
   }
@@ -55,12 +52,13 @@ export class TrainerController {
   @Get('dashboard')
   async getDashboard() {
     const traineesResult = await this.usersService.getTrainees(1, 100);
-    const trainees = traineesResult.data as any[];
+    const trainees = traineesResult.data;
 
     return Promise.all(
       trainees.map(async (trainee) => {
         const traineeId = trainee._id.toString();
-        const journals = await this.journalsService.getJournalsForTrainee(traineeId);
+        const journals =
+          await this.journalsService.getJournalsForTrainee(traineeId);
 
         return {
           trainee: {

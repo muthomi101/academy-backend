@@ -6,6 +6,8 @@ export class AddCommentDto {
   @IsNotEmpty()
   @MinLength(1)
   @MaxLength(2000)
-  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   comment: string;
 }

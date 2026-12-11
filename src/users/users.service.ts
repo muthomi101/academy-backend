@@ -14,17 +14,25 @@ import { User, UserRole } from './schemas/user.schema';
 export class UsersService {
   private readonly bcryptRounds = 12;
 
-  constructor(@InjectModel(User.name) private readonly userModel: Model<User>) {}
+  constructor(
+    @InjectModel(User.name) private readonly userModel: Model<User>,
+  ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
     const email = createUserDto.email.trim().toLowerCase();
 
-    const existing = await this.userModel.findOne({ email }).select('_id').lean();
+    const existing = await this.userModel
+      .findOne({ email })
+      .select('_id')
+      .lean();
     if (existing) {
       throw new ConflictException('Email already registered');
     }
 
-    const hashedPassword = await bcrypt.hash(createUserDto.password, this.bcryptRounds);
+    const hashedPassword = await bcrypt.hash(
+      createUserDto.password,
+      this.bcryptRounds,
+    );
 
     try {
       const user = new this.userModel({
@@ -60,7 +68,10 @@ export class UsersService {
     return this.userModel.findById(id).exec();
   }
 
-  async getTrainees(page = 1, limit = 50): Promise<{ data: User[]; meta: object }> {
+  async getTrainees(
+    page = 1,
+    limit = 50,
+  ): Promise<{ data: User[]; meta: object }> {
     const safePage = Math.max(1, Number(page) || 1);
     const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
 
@@ -99,11 +110,20 @@ export class UsersService {
     return trainee.save();
   }
 
-  async updateProfile(userId: string, body: Record<string, unknown>): Promise<User | null> {
+  async updateProfile(
+    userId: string,
+    body: Record<string, unknown>,
+  ): Promise<User | null> {
     const user = await this.userModel.findById(userId);
     if (!user) throw new NotFoundException('User not found');
 
-    const allowedFields = ['admNo', 'skills', 'projects', 'institution', 'phone'] as const;
+    const allowedFields = [
+      'admNo',
+      'skills',
+      'projects',
+      'institution',
+      'phone',
+    ] as const;
     const update: Record<string, unknown> = {};
 
     for (const field of allowedFields) {

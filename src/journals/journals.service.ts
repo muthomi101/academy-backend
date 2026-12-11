@@ -46,7 +46,10 @@ export class JournalsService {
     trainerId: string,
     dto: AddCommentDto,
   ): Promise<Journal> {
-    if (!Types.ObjectId.isValid(journalId) || !Types.ObjectId.isValid(trainerId)) {
+    if (
+      !Types.ObjectId.isValid(journalId) ||
+      !Types.ObjectId.isValid(trainerId)
+    ) {
       throw new NotFoundException('Journal or trainer not found');
     }
 

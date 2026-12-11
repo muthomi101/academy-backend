@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Body,
-  Controller,
-  Post,
-} from '@nestjs/common';
+import { BadRequestException, Body, Controller, Post } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { User } from './schemas/user.schema';
@@ -21,11 +16,8 @@ export class UsersController {
     }
 
     const user = await this.usersService.create(createUserDto);
-    const result = typeof (user as any).toObject === 'function'
-      ? (user as any).toObject()
-      : { ...user };
-
+    const result = user.toObject() as Record<string, unknown>;
     delete result.password;
-    return result;
+    return result as unknown as Partial<User>;
   }
 }

@@ -31,7 +31,7 @@ export class TraineeController {
    * Returns user profile + journal summary
    */
   @Get('dashboard')
-  async getDashboard(@Req() req: any) {
+  async getDashboard(@Req() req: AuthenticatedRequest) {
     const userId = req.user.userId;
 
     // Get profile
@@ -88,7 +88,7 @@ export class TraineeController {
    */
   @Put('profile')
   async updateProfile(
-    @Req() req: any,
+    @Req() req: AuthenticatedRequest,
     @Body()
     body: {
       skills?: string[];
