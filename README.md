@@ -111,6 +111,13 @@ DTO validation ──► Feature service ──► Mongoose ──► MongoDB
 
 `AppModule` loads configuration, connects to MongoDB, and registers the domain modules. Controllers define HTTP routes; services contain feature operations; Mongoose schemas define persisted data; and guards protect authenticated, role-specific endpoints.
 
+## Key Engineering Decisions
+
+- **Revocable JWTs over purely stateless tokens.** Each request re-checks the account (`isActive`, current role, `tokenVersion`), and password resets bump `tokenVersion`. Deactivation, role changes, and resets therefore revoke outstanding tokens immediately instead of at expiry — at the cost of one indexed user lookup per authenticated request.
+- **Document model aligned to access patterns.** Journals embed trainer comments (capped at 500, appended with an atomic `findOneAndUpdate` so concurrent comments can't race past the cap); journal history is backed by a `{trainee, date, createdAt}` compound index, and trainer summaries use a single aggregation rather than per-trainee queries.
+- **Security defaults enforced in code, not checklists.** Configuration fails fast (unsupported Mongo profile, missing/placeholder/short production JWT secret), DTO validation whitelists fields and rejects undeclared ones, auth failures are generic, and password-reset verification is throttled per IP with a per-account lockout.
+- **Indexes are migrations, not startup side-effects.** Production runs with `autoIndex` off; `npm run db:migrate` owns the index lifecycle and is run before deploying schema changes (see Deployment Notes), keeping production schema changes explicit and reviewable.
+
 ## Getting Started
 
 ### Prerequisites
@@ -259,7 +266,7 @@ npm run format           # Format source and test files
 npm run lint             # Lint and automatically fix TypeScript files
 npm test                 # Run unit tests
 npm run test:watch       # Unit tests in watch mode
-npm run test:cov         # Run tests with coverage (43.9% statements; CI enforces ≥40% floors)
+npm run test:cov         # Run tests with coverage (67% statements; CI enforces global floors, see package.json)
 npm run test:e2e         # Run end-to-end tests (needs MongoDB on 127.0.0.1:27017)
 
 # Docker

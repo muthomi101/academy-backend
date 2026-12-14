@@ -32,6 +32,20 @@ describe('Alcodist Academy API (e2e)', () => {
   let app: INestApplication;
   let traineeId: string;
   let journalId: string;
+  // Login attempts are throttled per IP (5/min), so trainee tests share
+  // one cached token instead of logging in again per test.
+  let traineeAccessToken: string | undefined;
+  const loginTrainee = async (): Promise<string> => {
+    if (traineeAccessToken) return traineeAccessToken;
+    const login = await request(app.getHttpServer() as Server)
+      .post('/api/auth/login')
+      .send({ email: TRAINEE_EMAIL, password: E2E_PASSWORD })
+      .expect(201);
+    traineeAccessToken = (login.body as unknown as { accessToken: string })
+      .accessToken;
+    expect(traineeAccessToken).toBeDefined();
+    return traineeAccessToken;
+  };
 
   beforeAll(async () => {
     process.env.JWT_SECRET = 'test-secret-at-least-32-characters-long';
@@ -117,6 +131,42 @@ describe('Alcodist Academy API (e2e)', () => {
       .expect(401);
   });
 
+  it('rejects a trainee token on trainer routes', async () => {
+    const accessToken = await loginTrainee();
+    await request(app.getHttpServer() as Server)
+      .get('/api/trainer/trainees')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(403);
+  });
+
+  it('rejects a journal dated in the future', async () => {
+    const accessToken = await loginTrainee();
+    const tomorrow = new Date(Date.now() + 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    await request(app.getHttpServer() as Server)
+      .post('/api/trainee/journal')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        title: `Future journal ${Date.now()}`,
+        description: 'Dated tomorrow; must be rejected.',
+        date: tomorrow,
+      })
+      .expect(403);
+  });
+
+  it('rejects login for an inactive (unactivated) trainee', async () => {
+    const email = `inactive-${Date.now()}@example.com`;
+    await request(app.getHttpServer() as Server)
+      .post('/api/users/register')
+      .send({ name: 'Inactive Trainee', email, password: E2E_PASSWORD })
+      .expect(201);
+    await request(app.getHttpServer() as Server)
+      .post('/api/auth/login')
+      .send({ email, password: E2E_PASSWORD })
+      .expect(401);
+  });
+
   it('exposes health status or a service-unavailable response', async () => {
     const response = await request(app.getHttpServer() as Server).get(
       '/api/health',
@@ -125,16 +175,7 @@ describe('Alcodist Academy API (e2e)', () => {
   });
 
   it('trainee logs in, views the dashboard, and submits a journal', async () => {
-    const login = await request(app.getHttpServer() as Server)
-      .post('/api/auth/login')
-      .send({ email: TRAINEE_EMAIL, password: E2E_PASSWORD })
-      .expect(201);
-    const { accessToken } = login.body as unknown as {
-      accessToken: string;
-    };
-    expect(accessToken).toBeDefined();
-
-    const auth = `Bearer ${accessToken}`;
+    const auth = `Bearer ${await loginTrainee()}`;
     const dashboard = await request(app.getHttpServer() as Server)
       .get('/api/trainee/dashboard')
       .set('Authorization', auth)
@@ -175,13 +216,7 @@ describe('Alcodist Academy API (e2e)', () => {
   });
 
   it('trainee updates their profile', async () => {
-    const login = await request(app.getHttpServer() as Server)
-      .post('/api/auth/login')
-      .send({ email: TRAINEE_EMAIL, password: E2E_PASSWORD })
-      .expect(201);
-    const { accessToken } = login.body as unknown as {
-      accessToken: string;
-    };
+    const accessToken = await loginTrainee();
 
     const updated = await request(app.getHttpServer() as Server)
       .put('/api/trainee/profile')
