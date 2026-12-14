@@ -10,6 +10,38 @@ updates:
         update-types:
           - minor
           - patch
+    # Framework/runtime majors are deliberate, coordinated upgrades.
+    # Nest packages must move together (peer ranges pin majors to each
+    # other) and Nest v12 is ESM-only, which breaks this Jest/CJS setup;
+    # solo major PRs cannot even `npm ci` or load tests. @types/node
+    # majors must track the Node 22 runtime. Minor/patch still flow.
+    ignore:
+      - dependency-name: "@nestjs/cli"
+        update-types: ["major"]
+      - dependency-name: "@nestjs/common"
+        update-types: ["major"]
+      - dependency-name: "@nestjs/config"
+        update-types: ["major"]
+      - dependency-name: "@nestjs/jwt"
+        update-types: ["major"]
+      - dependency-name: "@nestjs/mongoose"
+        update-types: ["major"]
+      - dependency-name: "@nestjs/passport"
+        update-types: ["major"]
+      - dependency-name: "@nestjs/platform-express"
+        update-types: ["major"]
+      - dependency-name: "@nestjs/schematics"
+        update-types: ["major"]
+      - dependency-name: "@nestjs/swagger"
+        update-types: ["major"]
+      - dependency-name: "@nestjs/testing"
+        update-types: ["major"]
+      - dependency-name: "@nestjs/throttler"
+        update-types: ["major"]
+      - dependency-name: "@scalar/nestjs-api-reference"
+        update-types: ["major"]
+      - dependency-name: "@types/node"
+        update-types: ["major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -20,3 +52,8 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+    # Node runtime majors (22 -> 26) are deliberate upgrades tied to
+    # `engines` and CI, not automatic bumps.
+    ignore:
+      - dependency-name: "node"
+        update-types: ["major"]
