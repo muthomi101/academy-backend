@@ -23,6 +23,6 @@ jobs:
       # silently rewrite files instead of failing the build).
       - run: npx eslint "{src,apps,libs,test}/**/*.ts"
       - run: npm run build
-      - run: npm test
+      - run: npm run test:cov
       - run: docker build -t academy-backend:ci .
       - run: npm run test:e2e

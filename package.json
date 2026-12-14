@@ -89,7 +89,15 @@
       "!main.ts"
     ],
     "coverageDirectory": "../coverage",
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "coverageThreshold": {
+      "global": {
+        "statements": 40,
+        "branches": 40,
+        "functions": 38,
+        "lines": 40
+      }
+    }
   },
   "overrides": {
     "@jest/reporters": {

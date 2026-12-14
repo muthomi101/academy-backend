@@ -6,6 +6,8 @@
 [![NestJS](https://img.shields.io/badge/NestJS-E0234E?logo=nestjs&logoColor=white)](https://nestjs.com/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![CI](https://github.com/muthomi101/academy-backend/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/muthomi101/academy-backend/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/badge/coverage-43.93%25-orange)](#development-commands)
 
 ## About
 
@@ -257,7 +259,7 @@ npm run format           # Format source and test files
 npm run lint             # Lint and automatically fix TypeScript files
 npm test                 # Run unit tests
 npm run test:watch       # Unit tests in watch mode
-npm run test:cov         # Run tests with coverage
+npm run test:cov         # Run tests with coverage (43.9% statements; CI enforces ≥40% floors)
 npm run test:e2e         # Run end-to-end tests (needs MongoDB on 127.0.0.1:27017)
 
 # Docker
