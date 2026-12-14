@@ -14,34 +14,54 @@ updates:
     # Nest packages must move together (peer ranges pin majors to each
     # other) and Nest v12 is ESM-only, which breaks this Jest/CJS setup;
     # solo major PRs cannot even `npm ci` or load tests. @types/node
-    # majors must track the Node 22 runtime. Minor/patch still flow.
+    # majors must track the Node 22 runtime, and TypeScript majors are
+    # peer-coupled to the ESLint/Jest/Nest tooling. Minor/patch flow.
+    # Version ranges sit alongside update-types because update-type
+    # ignores alone proved unreliable here (@nestjs/core 12 PR opened
+    # despite its semver-major ignore rule).
     ignore:
       - dependency-name: "@nestjs/cli"
         update-types: ["version-update:semver-major"]
+        versions: [">=12"]
       - dependency-name: "@nestjs/common"
         update-types: ["version-update:semver-major"]
+        versions: [">=12"]
       - dependency-name: "@nestjs/config"
         update-types: ["version-update:semver-major"]
+        versions: [">=12"]
       - dependency-name: "@nestjs/jwt"
         update-types: ["version-update:semver-major"]
+        versions: [">=12"]
       - dependency-name: "@nestjs/mongoose"
         update-types: ["version-update:semver-major"]
+        versions: [">=12"]
       - dependency-name: "@nestjs/passport"
         update-types: ["version-update:semver-major"]
+        versions: [">=12"]
       - dependency-name: "@nestjs/platform-express"
         update-types: ["version-update:semver-major"]
+        versions: [">=12"]
       - dependency-name: "@nestjs/schematics"
         update-types: ["version-update:semver-major"]
+        versions: [">=12"]
       - dependency-name: "@nestjs/swagger"
         update-types: ["version-update:semver-major"]
+        versions: [">=12"]
       - dependency-name: "@nestjs/testing"
         update-types: ["version-update:semver-major"]
+        versions: [">=12"]
       - dependency-name: "@nestjs/throttler"
         update-types: ["version-update:semver-major"]
+        versions: [">=12"]
       - dependency-name: "@scalar/nestjs-api-reference"
         update-types: ["version-update:semver-major"]
+        versions: [">=2"]
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+        versions: [">=23"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+        versions: [">=6"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
