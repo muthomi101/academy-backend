@@ -49,7 +49,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",
     "@eslint/js": "^10.0.1",
-    "@nestjs/cli": "^11.0.0",
+    "@nestjs/cli": "^12.0.15",
     "@nestjs/schematics": "^11.0.0",
     "@nestjs/testing": "^11.0.1",
     "@types/bcrypt": "^6.0.0",
@@ -90,5 +90,29 @@
     ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
+  },
+  "overrides": {
+    "@jest/reporters": {
+      "glob": "^14.0.9"
+    },
+    "jest-config": {
+      "glob": "^14.0.9"
+    },
+    "jest-runtime": {
+      "glob": "^14.0.9"
+    },
+    "@nestjs/cli": {
+      "minimatch": "^11.0.13"
+    },
+    "fork-ts-checker-webpack-plugin": {
+      "minimatch": "3.1.5"
+    },
+    "glob": {
+      "minimatch": "^11.0.13"
+    },
+    "test-exclude": {
+      "glob": "^14.0.9",
+      "minimatch": "^11.0.13"
+    }
   }
 }
