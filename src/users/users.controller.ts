@@ -52,6 +52,6 @@ export class UsersController {
     const user = await this.usersService.create(createUserDto);
     const result = user.toObject() as Record<string, unknown>;
     delete result.password;
-    return result as unknown as Partial<User>;
+    return result;
   }
 }
