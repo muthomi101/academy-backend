@@ -291,6 +291,14 @@ For deployment, use strong managed secrets, HTTPS, restrictive CORS origins, dat
 - In production set `NODE_ENV=production` (disables startup index builds; `JWT_SECRET` must be ≥32 chars and not the example placeholder), `CORS_ORIGINS` to the frontend origin(s), and `TRUST_PROXY=1` when behind a reverse proxy.
 - Enable database backups and verify a restore; ship logs out of the container and alert on `/api/health` and 5xx responses.
 
+## Known Limitations
+
+- Per-IP throttling and password-reset lockout are stored in memory per process: they reset on restart and are not shared across replicas. This suits the current single-instance deployment; move to a shared store (e.g. Redis) before scaling out.
+- `seed-accounts.txt` contains sample credentials for **local development only**. The seed script refuses non-local database hosts, but never reuse these passwords anywhere else.
+- The `projects` schema exists for seed/migration data, but there is no projects or task-assignment API yet (see Roadmap).
+- Coverage floors are global minimums (see Development Commands), not a quality target: scripts, DTOs, and module files contribute little unit coverage.
+- Production indexes are managed by `npm run db:migrate` (`autoIndex` is off in production) — run it before deploying schema changes, as noted in Deployment Notes.
+
 ## Roadmap
 
 - Add an explicit trainer task-assignment workflow.
