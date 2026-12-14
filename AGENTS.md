@@ -16,7 +16,7 @@ Repo-specific facts only; the global AGENTS.md applies unchanged.
   Note: `npm run lint` passes `--fix` and rewrites files — not a check-only gate
 - Format: `npm run format` (Prettier, `src/` and `test/` only)
 - Unit tests: `npm test` (Jest, colocated `*.spec.ts` under `src/`)
-- Coverage: `npm run test:cov` (global thresholds in `package.json`: statements/lines/branches 40%, functions 38%)
+- Coverage: `npm run test:cov` (global thresholds in `package.json`: statements/lines 60%, branches 50%, functions 55%)
 - E2E: `npm run test:e2e` (config in `test/jest-e2e.json`; needs MongoDB)
 - DB scripts: `npm run db:migrate`, `npm run db:seed`, `npm run db:create-trainer`
   (`src/scripts/`); confirm the active Mongo profile before running any of these

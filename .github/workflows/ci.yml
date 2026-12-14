@@ -24,6 +24,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
       # Check-only lint (the `lint` npm script passes --fix, which would
       # silently rewrite files instead of failing the build).
       - run: npx eslint "{src,apps,libs,test}/**/*.ts"
