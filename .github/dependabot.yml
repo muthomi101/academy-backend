@@ -17,31 +17,31 @@ updates:
     # majors must track the Node 22 runtime. Minor/patch still flow.
     ignore:
       - dependency-name: "@nestjs/cli"
-        update-types: ["major"]
+        update-types: ["version-update:semver-major"]
       - dependency-name: "@nestjs/common"
-        update-types: ["major"]
+        update-types: ["version-update:semver-major"]
       - dependency-name: "@nestjs/config"
-        update-types: ["major"]
+        update-types: ["version-update:semver-major"]
       - dependency-name: "@nestjs/jwt"
-        update-types: ["major"]
+        update-types: ["version-update:semver-major"]
       - dependency-name: "@nestjs/mongoose"
-        update-types: ["major"]
+        update-types: ["version-update:semver-major"]
       - dependency-name: "@nestjs/passport"
-        update-types: ["major"]
+        update-types: ["version-update:semver-major"]
       - dependency-name: "@nestjs/platform-express"
-        update-types: ["major"]
+        update-types: ["version-update:semver-major"]
       - dependency-name: "@nestjs/schematics"
-        update-types: ["major"]
+        update-types: ["version-update:semver-major"]
       - dependency-name: "@nestjs/swagger"
-        update-types: ["major"]
+        update-types: ["version-update:semver-major"]
       - dependency-name: "@nestjs/testing"
-        update-types: ["major"]
+        update-types: ["version-update:semver-major"]
       - dependency-name: "@nestjs/throttler"
-        update-types: ["major"]
+        update-types: ["version-update:semver-major"]
       - dependency-name: "@scalar/nestjs-api-reference"
-        update-types: ["major"]
+        update-types: ["version-update:semver-major"]
       - dependency-name: "@types/node"
-        update-types: ["major"]
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -56,4 +56,4 @@ updates:
     # `engines` and CI, not automatic bumps.
     ignore:
       - dependency-name: "node"
-        update-types: ["major"]
+        update-types: ["version-update:semver-major"]
