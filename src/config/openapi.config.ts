@@ -33,7 +33,7 @@ export function createOpenApiDocument(app: INestApplication) {
     .setDescription(
       [
         'Interactive reference for the trainee learning and activity tracking API.',
-        'Every operation can be tried from this page — view or copy the generated cURL snippet, then send the request.',
+        'Every operation can be tried from this page — view or copy the generated cURL snippet, then send the request. Snippets target the **Local development** server (`http://localhost:3000`) by default; switch the server in Scalar to aim them at your own deployment.',
         '',
         '**Typical flow**',
         `1. \`POST /${prefix}/users/register\` creates an *inactive* trainee account.`,
@@ -49,6 +49,7 @@ export function createOpenApiDocument(app: INestApplication) {
       ].join('\n'),
     )
     .setVersion('1.0.0')
+    .addServer('http://localhost:3000', 'Local development')
     .addTag('Auth', 'Public login and password reset')
     .addTag('Users', 'Public registration')
     .addTag('Trainee', 'Endpoints requiring the trainee role')
